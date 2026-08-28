@@ -759,6 +759,16 @@ img { max-width: 100%; display: block; }
   border-radius: 999px; padding: 6px 12px;
 }
 .ply-speed:hover { color: var(--snow); border-color: var(--cyan); }
+.ply-flow {
+  cursor: pointer; flex: none; font-family: var(--sans); font-size: 12px; font-weight: 600;
+  color: var(--snow-2); background: rgba(255,255,255,.05); border: 1px solid var(--night-line);
+  border-radius: 999px; padding: 6px 12px; transition: all .2s;
+}
+.ply-flow:hover { color: var(--snow); border-color: var(--cyan); }
+.ply-flow.is-on {
+  color: #04141f; background: var(--cyan); border-color: var(--cyan);
+  box-shadow: 0 0 12px rgba(83,200,232,.4);
+}
 
 .map-attrib {
   position: absolute; right: 12px; bottom: 4px; z-index: 4;

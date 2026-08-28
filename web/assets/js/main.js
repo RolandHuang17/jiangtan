@@ -815,6 +815,7 @@
         sources: {
           river: src("river"), park: src("park"), context: src("context"),
           landuse: src("landuse"), buildings: src("buildings"),
+          walkways: src("walkways"),
           gates: Object.assign(src("gates"), { promoteId: "name" }),
         },
         layers: [
@@ -823,6 +824,9 @@
             paint: { "fill-color": "#0c2032", "fill-outline-color": "#173a54" } },
           { id: "landuse", type: "fill", source: "landuse",
             paint: { "fill-color": "rgba(64,180,140,.07)" } },
+          { id: "walkways", type: "line", source: "walkways",
+            paint: { "line-color": "rgba(255,255,255,.05)",
+                     "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.5, 15, 1.6] } },
           { id: "roads", type: "line", source: "context",
             paint: { "line-color": "rgba(140,170,200,.10)",
                      "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.8, 15, 2.2] } },
@@ -990,12 +994,15 @@
         map && map.flyTo({ center: [114.3055, 30.6055], zoom: 12.35, pitch: 0, duration: 1200 });
         return;
       }
-      const gname = FLY[ev] && FLY[ev].gate;
-      const f = window.JT_GEO.gates.features.find(x => x.properties.name === gname);
-      if (f && FLY[ev]) {
-        map.flyTo({ center: f.geometry.coordinates, zoom: FLY[ev].zoom,
-                    pitch: 0, duration: 1400, essential: true });
-      }
+      // 事件态：飞向热点方向但保留全园视野（流动模拟需要看到完整路径）
+      const CENTERS = {
+        crossyear: [114.2990, 30.5920],
+        reeds: [114.3090, 30.6090],
+        dj25: [114.3040, 30.5980],
+        dj26: [114.3040, 30.5980],
+      };
+      const c = CENTERS[ev];
+      if (c) map.flyTo({ center: c, zoom: 13.4, pitch: 0, duration: 1400, essential: true });
     }
 
     function chipTo(ev) {
@@ -1065,6 +1072,117 @@
       ctx.globalAlpha = 1;
     }
 
+    /* ---- 园内人流模拟：真实门级客流比例 × OSM 步道路由的代理小人 ---- */
+    const flow = { on: true, agents: [], routes: null, spawnAcc: 0, lastMode: null };
+    const DEST_WEIGHTS = {
+      baseline: { "江汉门内广场": 1.6, "粤汉码头": 1.0, "防洪纪念碑": 1.4, "三阳广场": 1.2, "风帆广场": 1.2, "长春门内": 1.0, "滨江广场": 1.0, "芦苇荡观赏区": 0.8 },
+      holiday:  { "江汉门内广场": 2.0, "粤汉码头": 1.2, "防洪纪念碑": 1.8, "三阳广场": 1.5, "风帆广场": 1.6, "长春门内": 1.2, "滨江广场": 1.2, "芦苇荡观赏区": 1.0 },
+      reeds:    { "江汉门内广场": 0.7, "粤汉码头": 0.5, "防洪纪念碑": 0.7, "三阳广场": 0.8, "风帆广场": 0.9, "长春门内": 1.2, "滨江广场": 1.8, "芦苇荡观赏区": 4.5 },
+      dujiangjie: { "江汉门内广场": 1.2, "粤汉码头": 0.6, "防洪纪念碑": 1.0, "三阳广场": 2.2, "风帆广场": 1.4, "长春门内": 1.0, "滨江广场": 0.9, "芦苇荡观赏区": 0.4 },
+      crossyear: { "江汉门内广场": 3.0, "粤汉码头": 0.8, "防洪纪念碑": 2.4, "三阳广场": 1.6, "风帆广场": 1.2, "长春门内": 0.9, "滨江广场": 0.8, "芦苇荡观赏区": 0.3 },
+      synth: null,  // 均匀
+    };
+    const MAX_AGENTS = 320, UNIT = 600;
+
+    function flowModeFor(st) {
+      if (st.group === "synth") return "synth";
+      return st.group;
+    }
+
+    function flowPickRoutes(st) {
+      // 按当日各门进客流比例构建发射源；目的地按场景权重
+      const total = st.total || 1;
+      const sources = [];
+      Object.entries(st.vals).forEach(([g, v]) => {
+        const rts = flow.routes[g];
+        if (!rts || !v) return;
+        sources.push({ name: g, w: v / total });
+      });
+      let mode = flowModeFor(st);
+      if (mode === "synth") {
+        flow.dests = null;   // 均匀：让 spawn 直接在可用目的地里随机
+      } else {
+        const w = DEST_WEIGHTS[mode] || DEST_WEIGHTS.baseline;
+        const pool = [];
+        Object.entries(w).forEach(([d, ww]) => { for (let i = 0; i < Math.round(ww * 2); i++) pool.push(d); });
+        flow.dests = pool;
+      }
+      flow.sources = sources;
+    }
+
+    function flowSpawn(st) {
+      if (!flow.sources || !flow.sources.length) return;
+      // 按比例选门
+      let r = Math.random() * flow.sources.reduce((s, x) => s + x.w, 0);
+      let src = flow.sources[0];
+      for (const s of flow.sources) { r -= s.w; if (r <= 0) { src = s; break; } }
+      const rts = flow.routes[src.name] || {};
+      const destNames = Object.keys(rts);
+      if (!destNames.length) return;
+      // 目的地权重过滤（该门到不了的目的地自动排除）
+      let dest = null;
+      const wPool = (flow.dests || []).filter(d => rts[d]);
+      dest = wPool.length ? wPool[Math.floor(Math.random() * wPool.length)]
+                          : destNames[Math.floor(Math.random() * destNames.length)];
+      const path = rts[dest];
+      if (!path || path.length < 2) return;
+      flow.agents.push({
+        path, t: 0,
+        speed: 0.0016 + Math.random() * 0.0014,          // 每帧进度（约 12-24s 走完）
+        sz: 1.1 + Math.random() * 1.1,
+        dir: 1,                                           // 1 进园 -1 出园
+        alpha: 0.55 + Math.random() * 0.4,
+      });
+      if (flow.agents.length > MAX_AGENTS) flow.agents.shift();
+    }
+
+    function drawFlow() {
+      if (!flowCtx || !map || !flow.on) return;
+      const cv = document.getElementById("mapFlow");
+      const W = cv.clientWidth, H = cv.clientHeight;
+      if (!W || !H) return;
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      const ctx = flowCtx;
+      const st = states[curIdx];
+      if (!st) return;
+      if (flow.lastMode !== curIdx) { flow.lastMode = curIdx; flow.agents.length = 0; flowPickRoutes(st); }
+      // 发射速率 ∝ 当日总客流（普通日 ~2/帧，芦苇荡峰值 ~10/帧）
+      const rate = Math.min(12, 1.2 + st.total / 26000);
+      flow.spawnAcc += rate * 0.55;
+      while (flow.spawnAcc >= 1 && flow.agents.length < MAX_AGENTS) {
+        flow.spawnAcc -= 1;
+        flowSpawn(st);
+      }
+      ctx.globalCompositeOperation = "lighter";
+      for (let i = flow.agents.length - 1; i >= 0; i--) {
+        const a = flow.agents[i];
+        a.t += a.speed * (a.dir === 1 ? 1 : 1.4);
+        if (a.t >= 1) {
+          // 到达目的地：多数游逛后原路返回，部分直接消失（模拟长时间停留）
+          if (a.dir === 1 && Math.random() < 0.7) { a.dir = -1; a.t = 0; a.alpha *= 0.8; }
+          else { flow.agents.splice(i, 1); continue; }
+        }
+        const seg = Math.min(a.path.length - 2, Math.floor(a.t * (a.path.length - 1)));
+        const f = a.t * (a.path.length - 1) - seg;
+        const p0 = a.path[seg], p1 = a.path[seg + 1];
+        const x = p0[0] + (p1[0] - p0[0]) * f, y = p0[1] + (p1[1] - p0[1]) * f;
+        const pt = map.project([x, y]);
+        if (pt.x < -20 || pt.x > W + 20 || pt.y < -20 || pt.y > H + 20) continue;
+        // 拖尾
+        const q0 = a.path[Math.max(0, seg - 1)], q1 = a.path[Math.max(1, seg)];
+        const tail = map.project([q0[0] + (q1[0] - q0[0]) * 0.5, q0[1] + (q1[1] - q0[1]) * 0.5]);
+        ctx.strokeStyle = a.dir === 1 ? "rgba(120,220,255,.30)" : "rgba(255,170,120,.28)";
+        ctx.lineWidth = a.sz * 0.8;
+        ctx.beginPath(); ctx.moveTo(tail.x, tail.y); ctx.lineTo(pt.x, pt.y); ctx.stroke();
+        // 亮点
+        ctx.fillStyle = a.dir === 1
+          ? `rgba(160,225,255,${a.alpha})`
+          : `rgba(255,190,130,${a.alpha})`;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, a.sz, 0, 6.283); ctx.fill();
+      }
+      ctx.globalCompositeOperation = "source-over";
+    }
+
     /* ---- 呼吸光晕 + 热点涟漪 + 粒子（可见性门控 + 30fps 限频，滚动零干扰） ---- */
     let mapOnScreen = false, fxRunning = false, lastFx = 0;
     function startFxLoop() {
@@ -1101,6 +1219,7 @@
           }
         } catch (e) { /* 图层未就绪 */ }
         drawParticles();
+        drawFlow();
       }
       requestAnimationFrame(fxTick);
     }
@@ -1260,6 +1379,13 @@
         Object.keys(states[0].vals).forEach(n => { curVals[n] = states[0].vals[n]; });
         addLabels();
         initFlow();
+        flow.routes = (window.JT_GEO && window.JT_GEO.routes) || {};
+        const ftBtn = document.getElementById("flowToggle");
+        if (ftBtn) ftBtn.addEventListener("click", function () {
+          flow.on = !flow.on;
+          this.classList.toggle("is-on", flow.on);
+          if (!flow.on) flow.agents.length = 0;
+        });
         startFxLoop();
         applyState(0, true);
         drawSpark();

@@ -32,8 +32,10 @@ ENDPOINTS = [
 PROXY = urllib.request.ProxyHandler({"http": "http://127.0.0.1:1082", "https": "http://127.0.0.1:1082"})
 
 import certifi  # noqa: E402  保持 TLS 证书校验开启
-_SSL = urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=certifi.where()))
-OPENER = urllib.request.build_opener(PROXY, _SSL)
+_SSL = ssl.create_default_context(cafile=certifi.where())
+_HTTPS = urllib.request.HTTPSHandler(context=_SSL)
+OPENER_DIRECT = urllib.request.build_opener(_HTTPS)                 # 直连优先
+OPENER_PROXY = urllib.request.build_opener(PROXY, _HTTPS)           # 代理兜底
 
 GATE_TYPES = {
     "江汉门": "人行", "永清门": "人行", "三阳门": "人行", "洞庭门": "人行", "兰陵门": "人行",
@@ -74,24 +76,23 @@ CACHE = Path("/tmp/jt_overpass_cache")
 CACHE.mkdir(exist_ok=True)
 
 
-def overpass(query, retries=2):
+def overpass(query, retries=1):
     import hashlib
     key = CACHE / (hashlib.sha256(query.encode()).hexdigest()[:16] + ".json")
     if key.exists():
         return json.loads(key.read_text())
     qs = urllib.parse.quote(query)
     last = None
-    for ep in ENDPOINTS:
-        for i in range(retries):
+    for opener, tag in ((OPENER_DIRECT, "direct"), (OPENER_PROXY, "proxy")):
+        for ep in ENDPOINTS:
             try:
-                with OPENER.open(f"{ep}?data={qs}", timeout=120) as r:
+                with opener.open(f"{ep}?data={qs}", timeout=90) as r:
                     d = json.load(r)
                     key.write_text(json.dumps(d))
                     return d
             except Exception as e:
                 last = e
-                print(f"  {ep.split('/')[2]} retry {i+1}: {e}", file=sys.stderr)
-                time.sleep(2 * (i + 1))
+                print(f"  [{tag}] {ep.split('/')[2]}: {str(e)[:80]}", file=sys.stderr)
     print(f"!! Overpass 失败: {last}", file=sys.stderr)
     return None
 
@@ -143,9 +144,11 @@ def sdf(g, props, tol=0.00008):
 def emit_geojs():
     bundle = {}
     for n in ["park", "river", "river_line", "gates", "context", "landmarks",
-              "buildings", "landuse", "pois"]:
+              "buildings", "landuse", "pois", "walkways"]:
         p = OUT / f"{n}.geojson"
         bundle[n] = json.loads(p.read_text()) if p.exists() else fc([])
+    rp = OUT / "routes.json"
+    bundle["routes"] = json.loads(rp.read_text()) if rp.exists() else {}
     (OUT / "geo.js").write_text(
         "window.JT_GEO = " + json.dumps(bundle, ensure_ascii=False, separators=(",", ":")) + ";")
     print("  geo.js 已生成")
@@ -171,6 +174,8 @@ def main():
     green = overpass(f"[out:json][timeout:90];(way['leisure'='park']({pb});way['landuse'~'^(grass|forest|meadow)$']({pb});way['natural'~'^(wood|scrub)$']({pb}););out geom;")
     print("== POI")
     pois = overpass(f"[out:json][timeout:60];(node['railway'='station']({pb});node['name'~'博物馆|步行街']({pb});way['name'~'江汉路步行街']({pb}););out geom center;")
+    print("== 园内步道")
+    walks = overpass(f"[out:json][timeout:120];way['highway'~'^(path|footway|pedestrian|steps|service|track)$']({pb});out geom;")
 
     ok = True
 
@@ -404,6 +409,168 @@ def main():
                                          "kind": "metro" if t.get("railway") == "station" else "poi"},
                           "geometry": {"type": "Point", "coordinates": [round(c[0], 6), round(c[1], 6)]}})
     write("pois.geojson", fc(poi_feats), f"{len(poi_feats)} 个兴趣点")
+
+    # ---------- 园内步道（裁剪到园区附近）+ 路由图 + 门→景点路由 ----------
+    import heapq
+    import math as pymath
+
+    walk_segs = []           # 步道线段（LineString，供图层与建图）
+    for e in (walks or {}).get("elements", []):
+        pts = way_pts(e)
+        if len(pts) < 2:
+            continue
+        L = LineString(pts).intersection(park_u.buffer(0.0005))
+        parts = getattr(L, "geoms", [L])
+        for sub in parts:
+            if sub.geom_type == "LineString" and sub.length > 2e-5:
+                walk_segs.append(sub)
+    walk_segs = [s.simplify(0.00003, preserve_topology=True) for s in walk_segs]
+    write("walkways.geojson", fc([sdf(s, {"walk": 1}, 0.00003) for s in walk_segs]),
+          f"{len(walk_segs)} 条园内步道（OSM，园区裁剪）")
+
+    # 建图：坐标去重为节点，沿步道连边
+    G_nodes, G_adj = {}, {}
+
+    def nkey(pt):
+        return (round(pt[0] * 1e6), round(pt[1] * 1e6))
+
+    def add_edge(k1, k2):
+        d = pymath.dist(G_nodes[k1], G_nodes[k2])
+        G_adj.setdefault(k1, {})[k2] = d
+        G_adj.setdefault(k2, {})[k1] = d
+
+    for seg in walk_segs:
+        keys = []
+        for x, y in seg.coords:
+            k = nkey((x, y))
+            if k not in G_nodes:
+                G_nodes[k] = [x, y]
+            keys.append(k)
+        for a, b in zip(keys, keys[1:]):
+            if a != b:
+                add_edge(a, b)
+
+    # 连通性：并查集保留主分量，小分量就近桥接（<80m）；随后全局合并——
+    # OSM 园区步道常被分片绘制，作为流动模拟的隐藏路由边，距离上限放宽到 400m。
+    # 桥接边成本 ×6（Dijkstra 惩罚），逼路由优先走真实步道；远并连接改为经园区内侧
+    # 的弯路中间点（先沿岸线走向目的地），避免"一根直线"的退化观感。
+    parent = {k: k for k in G_nodes}
+
+    def find(k):
+        while parent[k] != k:
+            parent[k] = parent[parent[k]]
+            k = parent[k]
+        return k
+
+    def rebuild_comps():
+        comps = {}
+        for k in G_nodes:
+            comps.setdefault(find(k), []).append(k)
+        return comps
+
+    for k, nbrs in G_adj.items():
+        for n2 in nbrs:
+            parent[find(k)] = find(n2)
+
+    def bridge_closest(limit):
+        comps = rebuild_comps()
+        roots = list(comps)
+        if len(roots) < 2:
+            return 0
+        best = None
+        for i, r1 in enumerate(roots):
+            for r2 in roots[i + 1:]:
+                for k in comps[r1]:
+                    for m in comps[r2]:
+                        d = pymath.dist(G_nodes[k], G_nodes[m])
+                        if best is None or d < best[0]:
+                            best = (d, k, m)
+        if best and best[0] <= limit:
+            d, k, m = best
+            if d > 0.0004:   # >45m 的连接：经园区内侧弯路中间点，避免直线观感
+                mid = [(G_nodes[k][0] + G_nodes[m][0]) / 2, (G_nodes[k][1] + G_nodes[m][1]) / 2]
+                # 向园区西界（陆侧，x 更小）偏移，模拟沿江园路的弯曲
+                mid[0] -= 0.0006
+                mk = nkey(mid)
+                if mk not in G_nodes:
+                    G_nodes[mk] = mid
+                d1 = pymath.dist(G_nodes[k], mid)
+                d2 = pymath.dist(mid, G_nodes[m])
+                G_adj.setdefault(k, {})[mk] = d1 * 6
+                G_adj.setdefault(mk, {})[k] = d1 * 6
+                G_adj.setdefault(mk, {})[m] = d2 * 6
+                G_adj.setdefault(m, {})[mk] = d2 * 6
+                parent[find(k)] = find(m)
+                return 1
+            G_adj.setdefault(k, {})[m] = d * 6
+            G_adj.setdefault(m, {})[k] = d * 6
+            parent[find(k)] = find(m)
+            return 1
+        return 0
+
+    near = bridge_closest(0.0008)     # <80m 近距离缝合
+    far = 0
+    while len(rebuild_comps()) > 1:   # 剩余分量强制归并（≤400m）
+        if bridge_closest(0.0036) == 0:
+            break
+        far += 1
+
+    def snap_node(pt):
+        best, bd = None, 1e9
+        for k, p in G_nodes.items():
+            d = pymath.dist(p, pt)
+            if d < bd:
+                bd, best = d, k
+        return best
+
+    def dijkstra(src):
+        dist, prev, seen = {src: 0}, {}, set()
+        pq = [(0, src)]
+        while pq:
+            d, k = heapq.heappop(pq)
+            if k in seen:
+                continue
+            seen.add(k)
+            for n2, w in G_adj.get(k, {}).items():
+                nd = d + w
+                if nd < dist.get(n2, 1e18):
+                    dist[n2] = nd
+                    prev[n2] = k
+                    heapq.heappush(pq, (nd, n2))
+        return prev
+
+    # 园内目的地（8 个，坐标经 OSM/园区结构确认，最终吸附到路网）
+    DESTS = {
+        "江汉门内广场": [114.2898, 30.5820],
+        "粤汉码头": [114.2995, 30.5895],
+        "防洪纪念碑": [114.3001, 30.5939],
+        "三阳广场": [114.3050, 30.5971],
+        "风帆广场": [114.3098, 30.6075],
+        "长春门内": [114.3029, 30.6085],
+        "滨江广场": [114.3163, 30.6200],
+        "芦苇荡观赏区": [114.3175, 30.6290],
+    }
+    routes = {}
+    missing = []
+    for gf in gate_feats:
+        gname = gf["properties"]["name"]
+        src = snap_node(gf["geometry"]["coordinates"])
+        routes[gname] = {}
+        for dname, dcoord in DESTS.items():
+            dst = snap_node(dcoord)
+            prev = dijkstra(dst)          # 单源=目的地，路径天然 dest→…→gate
+            path, k = [src], src
+            while k in prev and k != dst:
+                k = prev[k]
+                path.append(k)
+            if path[-1] != dst or len(path) < 2:
+                missing.append(f"{gname}->{dname}")
+                continue
+            line = LineString([G_nodes[k2] for k2 in path]).simplify(0.00004, preserve_topology=True)
+            routes[gname][dname] = [[round(x, 6), round(y, 6)] for x, y in line.coords]
+    (OUT / "routes.json").write_text(json.dumps(routes, ensure_ascii=False, separators=(",", ":")))
+    print(f"  路由: {len(gate_feats)} 门 × {len(DESTS)} 目的地"
+          f"（建图 {len(G_nodes)} 节点 / 近桥 {near} + 远并 {far} / 失败 {len(missing)}）")
 
     emit_geojs()
     print(f"== 完成 ok={ok}")
