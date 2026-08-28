@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 .jt_overpass_cache/
 node_modules/
+.vercel
