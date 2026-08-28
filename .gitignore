@@ -1,0 +1,6 @@
+.mimosa/
+.DS_Store
+__pycache__/
+*.pyc
+.jt_overpass_cache/
+node_modules/

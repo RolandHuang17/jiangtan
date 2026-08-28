@@ -1,0 +1,1699 @@
+/* ============ 江滩潮涌 · 智防破局 ============ */
+/* 数据由 scripts/prepare_data.py 生成：window.JT_DATA = {daily, monthly, gates, events, meta} */
+(function () {
+  "use strict";
+  const D = window.JT_DATA;
+  if (!D) { document.body.innerHTML = "<p style='padding:100px'>数据未加载：请先运行 scripts/prepare_data.py</p>"; return; }
+
+  const FONT = '"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif';
+  const WAN = n => (n / 10000).toFixed(n >= 100000 ? 1 : 2) + " 万";
+  const fmt = n => Number(n).toLocaleString("zh-CN");
+  const charts = [];   // 所有 echarts 实例，统一 resize
+
+  const GROUP_NAME = { baseline: "普通监测日", holiday: "假日", reeds: "芦苇荡期", dujiangjie: "渡江节", crossyear: "跨年夜" };
+  const GROUP_COLOR = { baseline: "#2c5f7c", holiday: "#d97b1c", reeds: "#b8432f", dujiangjie: "#7a5195", crossyear: "#ef5350" };
+
+  /* ================= 通用图表底座 ================= */
+  function mkChart(id) {
+    const el = document.getElementById(id);
+    if (!el) return null;
+    const existing = echarts.getInstanceByDom(el);
+    if (existing) return existing;               // 已有实例直接复用（热力图进/出切换）
+    const c = echarts.init(el);
+    charts.push(c);
+    return c;
+  }
+  function axisDark(opt) {
+    return Object.assign({
+      axisLine: { lineStyle: { color: "#2c3e52" } },
+      axisTick: { show: false },
+      axisLabel: { color: "#8ba0b5", fontFamily: FONT },
+      splitLine: { lineStyle: { color: "rgba(255,255,255,.07)" } },
+    }, opt || {});
+  }
+  function axisLight(opt) {
+    return Object.assign({
+      axisLine: { lineStyle: { color: "#d8d2c6" } },
+      axisTick: { show: false },
+      axisLabel: { color: "#7c766a", fontFamily: FONT },
+      splitLine: { lineStyle: { color: "#eee9df" } },
+    }, opt || {});
+  }
+
+  /* ================= S1 门级气泡带（自定义 SVG） ================= */
+  function buildGateStrip() {
+    const el = document.getElementById("gateStrip");
+    if (!el) return;
+    const SHORT = { "黄埔门车行": "黄埔车行", "粤汉码头车行": "粤汉车行", "汽渡码头车行": "汽渡车行", "三期3号人行闸口": "三期3号闸口" };
+    const base = D.gates.baseline_avg_in_per_gate;
+    const ordered = Object.entries(base).sort((a, b) => b[1] - a[1]);
+    const W = el.clientWidth || 900, H = el.clientHeight || 300;
+    const maxV = ordered[0][1];
+    const maxR = 38, minR = 3.5;
+    const r = v => minR + Math.sqrt(v / maxV) * (maxR - minR);
+    const n = ordered.length;
+    const padL = 88, padR = 60;
+    const gap = (W - padL - padR) / (n - 1);
+    const cy = H * 0.55;
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="100%">`;
+    svg += `<defs><linearGradient id="rg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9ec9dd" stop-opacity=".38"/><stop offset="1" stop-color="#9ec9dd" stop-opacity=".10"/></linearGradient></defs>`;
+    svg += `<path d="M0,${cy - 42} C ${W * .22},${cy - 68} ${W * .34},${cy - 18} ${W * .52},${cy - 36}
+      C ${W * .70},${cy - 54} ${W * .84},${cy - 22} ${W},${cy - 40} L ${W},${cy + 42}
+      C ${W * .84},${cy + 24} ${W * .70},${cy + 56} ${W * .52},${cy + 38}
+      C ${W * .34},${cy + 20} ${W * .22},${cy + 64} 0,${cy + 40} Z" fill="url(#rg)"/>`;
+    svg += `<text x="${W - 8}" y="20" text-anchor="end" font-size="12" fill="#a8a294" font-family="${FONT}">江水带 · 汉口江滩沿岸（按普通日客流规模排布，非地理坐标）</text>`;
+    svg += `<text x="10" y="${cy + 72}" font-size="12" fill="#7fa6ba" font-family="${FONT}">长江</text>`;
+
+    ordered.forEach(([name, v], i) => {
+      const x = padL + gap * i, rad = r(v);
+      const col = i < 3 ? "#b8432f" : "#2c5f7c";
+      svg += `<circle cx="${x}" cy="${cy}" r="${rad.toFixed(1)}" fill="${col}" fill-opacity="${i < 8 ? 0.82 : 0.45}">
+        <title>${name} · 普通日日均进客流 ${fmt(v)} 人</title></circle>`;
+      // 名称：高低两行交错，避免相邻叠压
+      const nUp = i % 2 === 0;
+      const ny = nUp ? cy - rad - 14 : cy - rad - 32;
+      svg += `<text x="${x}" y="${ny}" text-anchor="middle" font-size="12" fill="#4a463e" font-family="${FONT}">${SHORT[name] || name}</text>`;
+      // 数值：仅前 6 名，放在名称对侧，同样交错
+      if (i < 6) {
+        const vy = nUp ? cy + rad + 30 : cy + rad + 14;
+        svg += `<text x="${x}" y="${vy}" text-anchor="middle" font-size="11" fill="#8a8578" font-family="${FONT}">${fmt(v)}</text>`;
+      }
+    });
+    svg += `</svg>`;
+    el.innerHTML = svg;
+  }
+
+  /* ================= S2 全年散点 ================= */
+  function buildYearScatter() {
+    const c = mkChart("yearScatter"); if (!c) return;
+    const pts = D.daily.map(r => ({
+      value: [r.date, r.total_in],
+      g: r.group, out: r.total_out, dup: r.dup_of, holiday: r.holiday,
+      itemStyle: {
+        color: GROUP_COLOR[r.group],
+        opacity: r.group === "baseline" ? 0.75 : 0.95,
+        borderColor: "#fff", borderWidth: r.group === "baseline" ? 0 : 1,
+      },
+      symbolSize: r.group === "baseline" ? 9 : (r.group === "holiday" ? 12 : 13),
+    }));
+    c.setOption({
+      textStyle: { fontFamily: FONT },
+      grid: { left: 60, right: 30, top: 34, bottom: 66 },
+      legend: {
+        top: 0, left: 0, orient: "horizontal", itemWidth: 12, itemHeight: 9,
+        textStyle: { color: "#7c766a", fontSize: 12 },
+        data: Object.keys(GROUP_NAME).map(k => GROUP_NAME[k]),
+      },
+      tooltip: {
+        trigger: "item",
+        formatter: p => {
+          const r = D.daily[p.dataIndex];
+          let t = `<b>${r.date}</b> · ${GROUP_NAME[r.group]}${r.holiday ? "（" + r.holiday + "）" : ""}<br>进客流：<b>${fmt(r.total_in)}</b> 人 · 出客流：${fmt(r.total_out)} 人`;
+          if (r.dup) t += `<br>⚠ 该表与 ${r.dup.replace(".xlsx", "")} 内容重复`;
+          return t;
+        },
+      },
+      xAxis: {
+        type: "time", axisLabel: { color: "#7c766a", formatter: v => {
+          const d = new Date(v);
+          return (d.getMonth() + 1) + "." + d.getDate();
+        } },
+        axisLine: { lineStyle: { color: "#d8d2c6" } }, splitLine: { show: false },
+      },
+      yAxis: Object.assign(axisLight(), { name: "进客流（人）", nameTextStyle: { color: "#9a948a" }, max: 180000 }),
+      series: [{
+        type: "scatter", data: pts,
+        markLine: {
+          symbol: "none", silent: true,
+          lineStyle: { color: "#8a8578", type: "dashed" },
+          label: { color: "#8a8578", formatter: "普通日均值 3.87 万", fontSize: 12 },
+          data: [{ yAxis: D.meta.baseline_avg_in }],
+        },
+        markArea: {
+          silent: true, itemStyle: { color: "rgba(184,67,47,.06)" },
+          label: { color: "#b8432f", fontSize: 12, position: "insideTop", offset: [0, 6] },
+          data: [[{ xAxis: "2025-10-21", name: "芦苇荡期" }, { xAxis: "2025-12-20" }]],
+        },
+        markPoint: {
+          symbol: "pin", symbolSize: 52, itemStyle: { color: "#b8432f" },
+          label: { color: "#fff", fontSize: 10, formatter: p => p.data.val },
+          data: [
+            { coord: ["2025-11-01", 161448], val: "11.1\n16.1万" },
+            { coord: ["2024-12-31", 107286], val: "跨年夜\n10.7万", itemStyle: { color: "#ef5350" } },
+          ],
+        },
+      }],
+    });
+  }
+
+  /* ================= S2 月度柱状（2024.12–2025.12 共 13 个月） ================= */
+  function buildMonthBar() {
+    const c = mkChart("monthBar"); if (!c) return;
+    const months = D.monthly.filter(m => m.month >= "2024-12");
+    const labels = months.map(m => {
+      const y = m.month.slice(2, 4), mo = parseInt(m.month.slice(5), 10);
+      return y + "." + (mo < 10 ? "0" + mo : mo);
+    });
+    const vals = months.map(m => +(m.total_in / 10000).toFixed(1));
+    c.setOption({
+      textStyle: { fontFamily: FONT },
+      grid: { left: 60, right: 24, top: 30, bottom: 34 },
+      tooltip: {
+        trigger: "axis",
+        formatter: p => {
+          const m = months[p[0].dataIndex];
+          let t = `${m.month}<br>进客流：<b>${fmt(m.total_in)}</b> 人`;
+          if (m.month === "2024-12") t += "<br>⚠ 跨年夜（12.31 单日 107,286 人）在本月";
+          return t;
+        },
+      },
+      xAxis: Object.assign(axisLight(), { type: "category", data: labels, splitLine: { show: false } }),
+      yAxis: Object.assign(axisLight(), { name: "万人", nameTextStyle: { color: "#9a948a" } }),
+      series: [{
+        type: "bar",
+        data: vals.map((v, i) => ({
+          value: v,
+          itemStyle: {
+            color: i === 0 ? "#4fa3d1" : (i >= 10 ? "#b8432f" : "#2c5f7c"),
+            borderRadius: [4, 4, 0, 0],
+          },
+        })),
+        barWidth: "55%",
+        label: {
+          show: true, position: "top", color: "#7c766a", fontSize: 10.5,
+          formatter: p => p.dataIndex === 0
+            ? "{v|118.0}\n{n|跨年夜月}"
+            : p.value,
+          rich: {
+            v: { color: "#7c766a", fontSize: 10.5, align: "center", lineHeight: 15 },
+            n: { color: "#4fa3d1", fontWeight: 700, fontSize: 10.5, align: "center", lineHeight: 14 },
+          },
+        },
+        markArea: {
+          silent: true, itemStyle: { color: "rgba(184,67,47,.07)" },
+          data: [[{ xAxis: "10月" }, { xAxis: "12月" }]],
+        },
+      }],
+    });
+  }
+
+  /* ================= S3 跨年夜：12月构成 ================= */
+  function buildNyeCompare() {
+    const c = mkChart("nyeCompare"); if (!c) return;
+    const others = Math.round((1179704 - 107286) / 30);
+    const days = [];
+    for (let i = 1; i <= 31; i++) {
+      const isNye = i === 31;
+      days.push({
+        value: isNye ? 107286 : others,
+        itemStyle: { color: isNye ? "#ef5350" : "rgba(143,167,186,.55)", borderRadius: [3, 3, 0, 0] },
+        label: isNye ? { show: true, position: "top", color: "#ef5350", formatter: "107,286", fontWeight: 700 } : undefined,
+      });
+    }
+    c.setOption({
+      textStyle: { fontFamily: FONT },
+      grid: { left: 62, right: 20, top: 34, bottom: 30 },
+      tooltip: {
+        trigger: "axis",
+        formatter: p => {
+          const d = p[0].dataIndex + 1;
+          return d === 31
+            ? `12月31日 跨年夜<br>进客流：<b>${fmt(107286)}</b> 人（平台统计）`
+            : `12月${d}日<br>进客流：约 ${fmt(others)} 人（由月总量推算的其余30天均值）`;
+        },
+      },
+      xAxis: Object.assign(axisDark(), { type: "category", data: days.map((_, i) => i + 1), axisLabel: { interval: 2, color: "#8ba0b5" }, name: "12月", nameTextStyle: { color: "#7d90a5" }, splitLine: { show: false } }),
+      yAxis: Object.assign(axisDark(), { name: "进客流（人）", nameTextStyle: { color: "#7d90a5" } }),
+      series: [{ type: "bar", data: days, barCategoryGap: "30%" }],
+    });
+  }
+
+  /* ================= S4 芦苇荡 61 日线 ================= */
+  function buildReedsLine() {
+    const c = mkChart("reedsLine"); if (!c) return;
+    const recs = D.daily.filter(r => r.group === "reeds");
+    const labels = recs.map(r => r.date.slice(5).replace("-", "."));
+    const isWeekend = ds => { const d = new Date(ds + "T00:00:00"); const w = d.getDay(); return w === 0 || w === 6; };
+    const data = recs.map(r => ({
+      value: r.total_in,
+      itemStyle: isWeekend(r.date) ? { color: "#ef5350" } : { color: "#53c8e8" },
+    }));
+    c.setOption({
+      textStyle: { fontFamily: FONT },
+      grid: { left: 62, right: 28, top: 44, bottom: 34 },
+      tooltip: {
+        trigger: "axis",
+        formatter: ps => {
+          const i = ps[0].dataIndex, r = recs[i];
+          let t = `<b>2025.${labels[i]}</b>（周${"日一二三四五六"[new Date(r.date + "T00:00:00").getDay()]}）<br>进客流：<b>${fmt(r.total_in)}</b> 人 · 出客流：${fmt(r.total_out)} 人`;
+          if (r.dup) t += `<br>⚠ 与 12.11 报表内容重复`;
+          return t;
+        },
+      },
+      xAxis: Object.assign(axisDark(), { type: "category", data: labels, boundaryGap: false, axisLabel: { color: "#8ba0b5", interval: i => i % 5 === 0 } }),
+      yAxis: Object.assign(axisDark(), { name: "进客流（人）", nameTextStyle: { color: "#7d90a5" }, max: 175000 }),
+      series: [{
+        type: "line", data, smooth: 0.3, symbol: "circle", symbolSize: 5,
+        lineStyle: { color: "rgba(83,200,232,.6)", width: 2 },
+        markLine: {
+          symbol: "none", silent: true,
+          lineStyle: { color: "#7d90a5", type: "dashed" },
+          label: { color: "#7d90a5", formatter: "普通日均值 3.87 万", fontSize: 12 },
+          data: [{ yAxis: D.meta.baseline_avg_in }],
+        },
+        markPoint: {
+          symbol: "pin", symbolSize: 54,
+          data: [
+            { coord: ["11.01", 161448], value: "11.1 峰值\n16.1万", itemStyle: { color: "#ef5350" }, label: { color: "#fff", fontSize: 10, formatter: p => p.data.value } },
+            { coord: ["11.15", 98650], value: "11.15\n9.9万", itemStyle: { color: "#d97b1c" }, label: { color: "#fff", fontSize: 10, formatter: p => p.data.value } },
+          ],
+        },
+      }],
+      graphic: [{
+        type: "group", right: 30, top: 6,
+        children: [
+          { type: "circle", shape: { r: 5 }, style: { fill: "#ef5350" }, left: 0, top: 4 },
+          { type: "text", style: { text: "周六日", fill: "#8ba0b5", fontSize: 12, fontFamily: FONT }, left: 12, top: 0 },
+          { type: "circle", shape: { r: 5 }, style: { fill: "#53c8e8" }, left: 72, top: 4 },
+          { type: "text", style: { text: "工作日", fill: "#8ba0b5", fontSize: 12, fontFamily: FONT }, left: 84, top: 0 },
+        ],
+      }],
+    });
+  }
+
+  /* ================= S4 门占比对比 ================= */
+  function buildGateSlope() {
+    const c = mkChart("gateSlope"); if (!c) return;
+    const rec = D.daily.find(r => r.date === "2025-11-01");
+    const base = D.gates.baseline_avg_in_per_gate;
+    const topGates = rec.gates.slice().sort((a, b) => b.in - a.in).slice(0, 8).map(g => g.name);
+    const peakTotal = rec.total_in, baseTotal = D.meta.baseline_avg_in;
+    const names = topGates.map(g => g === "黄埔门车行" ? "黄埔门(车行)" : g === "粤汉码头车行" ? "粤汉码头(车行)" : g === "分金车行" ? "分金(车行)" : g === "汽渡码头车行" ? "汽渡码头(车行)" : g);
+    const baseVals = topGates.map(g => +(base[g] / baseTotal * 100).toFixed(1));
+    const peakVals = topGates.map(g => {
+      const gg = rec.gates.find(x => x.name === g);
+      return gg ? +(gg.in / peakTotal * 100).toFixed(1) : null;
+    });
+    c.setOption({
+      textStyle: { fontFamily: FONT },
+      grid: { left: 110, right: 70, top: 40, bottom: 20 },
+      legend: {
+        top: 0, right: 0, textStyle: { color: "#8ba0b5", fontSize: 12 },
+        itemWidth: 12, itemHeight: 9,
+      },
+      tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: v => v == null ? "无数据" : v + "%" },
+      xAxis: Object.assign(axisDark(), { type: "value", axisLabel: { formatter: "{value}%", color: "#8ba0b5" } }),
+      yAxis: Object.assign(axisDark(), { type: "category", data: names, splitLine: { show: false }, axisLabel: { color: "#9fb0c0", fontSize: 12 } }),
+      series: [
+        { name: "普通日均占比", type: "bar", data: baseVals, barWidth: 9, itemStyle: { color: "rgba(143,167,186,.6)", borderRadius: [0, 4, 4, 0] }, label: { show: true, position: "right", color: "#7d90a5", fontSize: 10.5, formatter: "{c}%" } },
+        { name: "11.1 峰值日占比", type: "bar", data: peakVals, barWidth: 9, itemStyle: { color: i => topGates[i.dataIndex] === "永清门" ? "#ef5350" : "rgba(83,200,232,.75)", borderRadius: [0, 4, 4, 0] }, label: { show: true, position: "right", color: i => topGates[i.dataIndex] === "永清门" ? "#ef5350" : "#53c8e8", fontSize: 10.5, formatter: p => p.value == null ? "" : p.value + "%" } },
+      ],
+    });
+  }
+
+  /* ================= S7 渡江节对比 ================= */
+  function buildDjCompare() {
+    const c = mkChart("djCompare"); if (!c) return;
+    const r25 = D.daily.find(r => r.date === "2025-07-16");
+    const r26 = D.daily.find(r => r.date === "2026-07-16");
+    const top25 = r25.gates.slice().sort((a, b) => b.in - a.in).slice(0, 6).map(g => g.name);
+    const v25 = top25.map(n => r25.gates.find(g => g.name === n).in);
+    const v26 = top25.map(n => { const g = r26.gates.find(x => x.name === n); return g ? g.in : null; });
+    c.setOption({
+      textStyle: { fontFamily: FONT },
+      grid: { left: 110, right: 60, top: 40, bottom: 20 },
+      legend: { top: 0, right: 0, textStyle: { color: "#7c766a", fontSize: 12 }, itemWidth: 12, itemHeight: 9 },
+      tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: v => v == null ? "无数据" : fmt(v) + " 人" },
+      xAxis: Object.assign(axisLight(), { type: "value" }),
+      yAxis: Object.assign(axisLight(), { type: "category", data: top25, splitLine: { show: false } }),
+      series: [
+        { name: "2025 · 7·16", type: "bar", data: v25, barWidth: 10, itemStyle: { color: "rgba(44,95,124,.45)", borderRadius: [0, 4, 4, 0] }, label: { show: true, position: "right", color: "#7c766a", fontSize: 10.5 } },
+        { name: "2026 · 7·16", type: "bar", data: v26, barWidth: 10, itemStyle: { color: "#b8432f", borderRadius: [0, 4, 4, 0] }, label: { show: true, position: "right", color: "#b8432f", fontSize: 10.5 } },
+      ],
+    });
+  }
+
+  /* ================= S8 决策沙盘 · 指挥室之夜 ================= */
+  function initSandbox() {
+    const SIM = window.JT_SIM;
+    if (!SIM || !document.getElementById("sbChart")) return;
+
+    const DATA_OPTS = [
+      { v: "ai", n: "仅 AI 历史预测", p: "历史模型预估 6.0 万人，与常年持平，平稳可控。", e: "代价：应急响应延迟 60 分钟", t: "情报盲区" },
+      { v: "sm", n: "＋ 社媒热度感知", p: "接入短视频热度：热度指数飙升，预估升至 9.0 万人。", e: "响应延迟 30 分钟", t: "热度修正" },
+      { v: "wx", n: "＋ 天气预警联动", p: "多源融合预估 10.5 万人，且已知 21 时前后有降雨。", e: "可提前部署 · 响应零延迟", t: "多源融合" },
+    ];
+    const RES_OPTS = [
+      { v: "-25", n: "削减 25% 安保", p: "AI 说今夜平稳——备用安保与配套设施撤下，「精打细算」。", t: "风险" },
+      { v: "0", n: "标准配置", p: "按重大节假日预案：全员在岗，应急通道预留。", t: "按预案" },
+      { v: "25", n: "上浮 25%", p: "额外预备队待命，疏运力量加倍。多花的每一分都是冗余。", t: "冗余" },
+    ];
+    const LIMIT_OPTS = [
+      { v: "open", n: "全部闸口开放", p: "保障抵达体验，不限流。夜间约 6.6 万人将全部涌入。", t: "体验优先" },
+      { v: "core", n: "核心闸口限流", p: "热点闸口分段放行，抵达约减 28%；闸外将出现候接队伍。", t: "平衡" },
+      { v: "tier", n: "分级限流＋接驳", p: "三级限流＋接驳车疏散，抵达约减半，场外压力大部分被化解。", t: "安全优先" },
+    ];
+    const EMERG_OPTS = [
+      { v: "A", n: "全城联动", p: "地铁延时运营＋全园广播错峰引导，深夜出园能力大幅提升。", t: "跨部门" },
+      { v: "B", n: "加开应急通道", p: "启用备用出口与防滑设施，雨天出园能力显著恢复。", t: "现场处置" },
+      { v: "C", n: "维持现状", p: "不采取额外措施，按现有能力处置。", t: "观望" },
+    ];
+    const BASE_LOGS = {
+      0: "🎬 18:00 交接班。在园 8,000 人，跨年夜勤务开始。",
+      1: "人流开始向江滩汇聚，沿江大道人流密度上升。",
+      2: "各闸口通行正常，主广场文艺演出区开始聚集。",
+      3: "音乐会开场，在园人数加速攀升。",
+      4: "客流持续涌入，核心闸口接近设计通行能力。",
+      5: "20:30 前沿观察哨：江汉门、兰陵门进园压力显著增大。",
+      6: "🌧 21:00 降雨开始，路面湿滑——出园意愿骤升，通行能力骤降。",
+      7: "⚠ 出现出园排队，江汉门、洞庭门方向压力最大。",
+      8: "广播寻人、儿童走失类警情增多。",
+      9: "🚨 滞留压力突破 1 万人。",
+      10: "🎇 临近午夜，灯光秀观演人流与离园人流叠加。",
+      11: "🚶 深夜，人群开始沿沿江大道步行疏散。",
+      12: "🎆 00:00 元旦零点，江面烟火升起，园内仍未清空。",
+      13: "🕛 00:30，推演结束。",
+    };
+    const DELAY_TXT = { ai: "60 分钟", sm: "30 分钟", wx: "0 分钟（已提前部署）" };
+    const DATA_NAME = { ai: "仅 AI 历史预测", sm: "AI＋社媒热度", wx: "AI＋社媒＋天气预警" };
+    const RES_NAME = { "-25": "削减 25%", "0": "标准配置", "25": "上浮 25%" };
+    const LIMIT_NAME = { open: "全部开放", core: "核心限流", tier: "分级限流＋接驳" };
+    const EMERG_NAME = { A: "全城联动", B: "加开应急通道", C: "维持现状" };
+
+    const $ = id => document.getElementById(id);
+    let chart = null, result = null, tShown = -1, timer = null;
+    let dec = { data: "ai", res: "-25", limit: "open", emerg: "C" };
+    let pending = null, picks = {}, warned = false, phase = "idle";
+    let sbOnScreen = false, confirmLock = false;
+
+    // 沙盘离屏时推演暂停（回屏继续），避免用户错过全过程
+    new IntersectionObserver(entries => {
+      entries.forEach(e => { sbOnScreen = e.isIntersecting; });
+    }, { threshold: 0.05 }).observe($("sb2Shell"));
+
+    function ensureChart() {
+      if (chart) return chart;
+      chart = echarts.init($("sbChart"));
+      charts.push(chart);
+      chart.setOption({
+        textStyle: { fontFamily: FONT },
+        grid: { left: 52, right: 16, top: 34, bottom: 26 },
+        legend: { top: 0, left: 0, itemWidth: 12, itemHeight: 9,
+          textStyle: { color: "#8ba0b5", fontSize: 11 },
+          data: [
+            { name: "到达", itemStyle: { color: "rgba(83,200,232,.9)" } },
+            { name: "离园", itemStyle: { color: "rgba(76,208,141,.85)" } },
+            { name: "在园人数", itemStyle: { color: "#e9e6df" } },
+            { name: "参照在园", itemStyle: { color: "rgba(160,175,190,.7)" } },
+            { name: "滞留压力", itemStyle: { color: "#ff6b6b" } },
+            { name: "历史重演(虚)", itemStyle: { color: "rgba(255,107,107,.5)" } },
+          ] },
+        tooltip: { trigger: "axis" },
+        xAxis: { type: "category", data: SIM.TIMES,
+          axisLabel: { color: "#5f7186", fontSize: 10 }, axisLine: { lineStyle: { color: "#24374c" } } },
+        yAxis: { type: "value", max: 58000,
+          axisLabel: { color: "#5f7186", fontSize: 10, formatter: v => (v / 10000) + "万" },
+          splitLine: { lineStyle: { color: "rgba(255,255,255,.06)" } } },
+        series: [
+          { name: "到达", type: "bar", stack: "f", barWidth: 9, itemStyle: { color: "rgba(83,200,232,.55)" }, data: [] },
+          { name: "离园", type: "bar", stack: "f", barWidth: 9, itemStyle: { color: "rgba(76,208,141,.5)" }, data: [] },
+          { name: "在园人数", type: "line", symbol: "none", lineStyle: { color: "#e9e6df", width: 2 }, data: [] },
+          { name: "参照在园", type: "line", symbol: "none", lineStyle: { color: "rgba(160,175,190,.55)", width: 1.4, type: "dashed" }, data: [] },
+          { name: "滞留压力", type: "line", symbol: "none", lineStyle: { color: "#ff6b6b", width: 2 },
+            areaStyle: { color: "rgba(255,107,107,.14)" }, data: [] },
+          { name: "历史重演(虚)", type: "line", symbol: "none", lineStyle: { color: "rgba(255,107,107,.4)", width: 1.2, type: "dashed" }, data: [] },
+        ],
+      });
+      return chart;
+    }
+
+    function log(html, cls) {
+      const p = document.createElement("p");
+      if (cls) p.className = cls;
+      const t = tShown >= 0 ? SIM.TIMES[tShown] : "18:00";
+      p.innerHTML = `<b>${t}</b>${html}`;
+      const box = $("sbLog");
+      box.appendChild(p);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function updateHud(prev) {
+      const r = tShown >= 0 ? result.rows[tShown] : null;
+      $("sbClock").textContent = tShown >= 0 ? SIM.TIMES[tShown] : "18:00";
+      flashIf($("sbP"), r ? fmt(r.P) : "8,000", prev && prev.P !== undefined && r && r.P > prev.P);
+      flashIf($("sbS"), r ? fmt(r.S) : "0", prev && r && r.S > prev.S);
+      flashIf($("sbC"), r ? fmt(r.cap) : "—");
+      flashIf($("sbQ"), r ? fmt(r.Q) : "0");
+      const w = $("sbWeather");
+      if (tShown >= 6) { w.textContent = "🌧 小到中雨"; w.className = "w-rain"; }
+      else { w.textContent = "☀ 夜间晴"; w.className = "w-clear"; }
+      // 夜晚进度条光标
+      const cur = $("sbCursor");
+      if (cur) cur.style.left = (tShown < 0 ? 0 : Math.min(100, tShown / 13 * 100)) + "%";
+      // 决策节点：已确认=done，进行中=now
+      const nodes = document.querySelectorAll("#sbTrack .sb2-node");
+      let decided = { idle: -1, deploy: 0, run: tShown >= 0 && tShown < 6 ? 0 : 1, limit: 1, emerg: 2, report: 3 }[phase];
+      if (phase === "run" && result && tShown >= 6) decided = 2;
+      nodes.forEach((n, i) => {
+        n.classList.remove("done", "now");
+        if (phase === "run") {
+          if (i <= decided) n.classList.add("done");
+          if (i === decided + 1) n.classList.add("now");
+        } else if (decided >= i) {
+          n.classList.add("done");
+          if (i === decided && phase !== "report") n.classList.add("now");
+        }
+      });
+      if (phase === "report") nodes[3].classList.add("done");
+    }
+
+    function flashIf(el, text, alarm) {
+      if (!el || el.textContent === text) return;
+      el.textContent = text;
+      el.classList.remove("flash", "flash-red");
+      void el.offsetWidth;
+      el.classList.add(alarm ? "flash-red" : "flash");
+    }
+
+    function showChoice(key) {
+      phase = key;
+      pending = key; picks = {};
+      const wrap = $("sbChoice"), cards = $("sbCards");
+      let title = "", sub = "", groups = [];
+      if (key === "deploy") {
+        title = "18:00 勤务部署"; sub = "今晚怎么守？两项部署现在定，接班后不可更改。";
+        groups = [
+          { name: "预测数据源", opts: DATA_OPTS, pick: "data", cur: dec.data },
+          { name: "安保资源", opts: RES_OPTS, pick: "res", cur: dec.res },
+        ];
+      } else if (key === "limit") {
+        title = "20:30 闸口限流决策"; sub = "前沿报告进园压力增大，而夜间高峰尚未到来。";
+        groups = [{ name: "限流方案", opts: LIMIT_OPTS, pick: "limit", cur: dec.limit }];
+      } else if (key === "emerg") {
+        title = "21:00 雨情应急";
+        sub = `降雨开始。基于「${DATA_NAME[dec.data]}」，你的应急措施将在 ${DELAY_TXT[dec.data]}后完全生效。`;
+        groups = [{ name: "应急响应", opts: EMERG_OPTS, pick: "emerg", cur: dec.emerg }];
+      }
+      wrap.hidden = false;
+      cards.innerHTML = `<div class="sb2-title" style="flex-basis:100%">${title}<small>${sub}</small></div>` +
+        groups.map(g =>
+          `<div class="sb2-gcap" style="flex-basis:100%">${g.name}</div>` +
+          g.opts.map(o => `
+          <div class="sb2-card ${o.v === g.cur ? "is-on" : ""}" data-g="${g.pick}" data-v="${o.v}">
+            <div class="sb2-card-head"><h6>${o.n}</h6><span class="tag">${o.t || ""}</span></div>
+            <p>${o.p}</p><em>${o.e || ""}</em>
+          </div>`).join("")).join("");
+      cards.querySelectorAll(".sb2-card").forEach(c => c.addEventListener("click", () => {
+        cards.querySelectorAll(`.sb2-card[data-g="${c.dataset.g}"]`).forEach(x => x.classList.remove("is-on"));
+        c.classList.add("is-on");
+        picks[c.dataset.g] = c.dataset.v;
+      }));
+      groups.forEach(g => { picks[g.pick] = g.cur; });
+      updateHud();
+    }
+
+    $("sbConfirm").addEventListener("click", () => {
+      if (confirmLock || $("sbChoice").hidden || !pending) return;   // 防重入：浮层已收起时忽略
+      confirmLock = true;
+      Object.assign(dec, picks);
+      result = SIM.run(dec);               // 每次决策确认后，引擎按完整决策重新运算
+      $("sbChoice").hidden = true;
+      if (pending === "deploy") {
+        log(`📋 勤务部署确定：情报=<b>${DATA_NAME[dec.data]}</b> · 安保=<b>${RES_NAME[dec.res]}</b>`, "l-dec");
+        if (dec.res === "-25") log("出于「AI 预报平稳」的信心，指挥部削减了 25% 的备用安保与配套设施。", "l-warn");
+        if (dec.data === "wx") log("气象预警已接入：21 时前后有降雨，雨衣、防滑设施与预备队提前就位。", "l-good");
+        startRun(0, 5, "limit");
+      } else if (pending === "limit") {
+        log(`📋 20:30 决策：<b>${LIMIT_NAME[dec.limit]}</b>。`, "l-dec");
+        startRun(6, 6, "emerg");
+      } else if (pending === "emerg") {
+        log(`📋 21:00 决策：应急响应=<b>${EMERG_NAME[dec.emerg]}</b>` +
+            (dec.emerg !== "C" ? `（基于「${DATA_NAME[dec.data]}」，${DELAY_TXT[dec.data]}后完全生效）` : "。"), "l-dec");
+        startRun(7, 13, "report");
+      }
+      setTimeout(() => { confirmLock = false; }, 300);
+    });
+
+    function startRun(from, to, nextPhase) {
+      phase = "run";
+      tShown = from - 1;
+      const stepMs = 460;
+      $("sbLive").hidden = false;
+      timer = setInterval(() => {
+        if (!sbOnScreen) return;             // 沙盘离屏时暂停推进，回屏继续
+        tShown++;
+        const prev = tShown > 0 ? result.rows[tShown - 1] : null;
+        const r = result.rows[tShown];
+        ensureChart().setOption({ series: [
+          { data: result.rows.slice(0, tShown + 1).map(x => x.arr) },
+          { data: result.rows.slice(0, tShown + 1).map(x => x.dep) },
+          { data: result.rows.slice(0, tShown + 1).map(x => x.P) },
+          { data: result.rows.slice(0, tShown + 1).map(x => x.Pn) },
+          { data: result.rows.slice(0, tShown + 1).map(x => x.S) },
+          { data: [] },
+        ] });
+        updateHud(prev);
+        const cls = tShown === 6 ? "l-rain" : (r.S > 12000 ? "l-warn" : "");
+        log(BASE_LOGS[tShown], cls);
+        if (tShown === 6 && dec.emerg !== "C") {
+          log(`预案将自 <b>${SIM.TIMES[6 + ({ ai: 2, sm: 1, wx: 0 })[dec.data]]}</b> 起完全生效（响应延迟取决于数据源）。`);
+        }
+        if (tShown >= 6 && !warned && r.S > 8000) {
+          warned = true;
+          log(`🚨 滞留压力突破 1 万人，各主要出口持续满负荷。`, "l-warn");
+        }
+        if (tShown >= to) {
+          clearInterval(timer); timer = null;
+          $("sbLive").hidden = true;
+          next(nextPhase);
+        }
+      }, stepMs);
+    }
+
+    function next(np) {
+      phase = np;
+      if (np === "limit") showChoice("limit");
+      else if (np === "emerg") showChoice("emerg");
+      else if (np === "report") showReport();
+    }
+
+    /* ---- 战绩系统（纯本地 localStorage） ---- */
+    const GRADE_ORD = { S: 0, A: 1, B: 2, C: 3, D: 4 };
+    function loadRecords() {
+      try { return JSON.parse(localStorage.getItem("jt_records") || "[]"); }
+      catch (e) { return []; }
+    }
+    function saveRecord(rec) {
+      try {
+        const arr = loadRecords();
+        arr.push(rec);
+        localStorage.setItem("jt_records", JSON.stringify(arr.slice(-50)));
+      } catch (e) { /* 私密模式等：静默降级 */ }
+      renderRecords();
+    }
+    function renderRecords() {
+      const el = $("sbRecords");
+      if (!el) return;
+      const arr = loadRecords();
+      if (!arr.length) { el.innerHTML = "暂无推演记录 · 完成一次推演后生成战绩"; return; }
+      const best = arr.reduce((a, b) =>
+        GRADE_ORD[b.g] < GRADE_ORD[a.g] || (GRADE_ORD[b.g] === GRADE_ORD[a.g] && b.peak < a.peak) ? b : a);
+      el.innerHTML = `已推演 <b>${arr.length}</b> 次 · 最佳评级 <b>${best.g}</b> · 最佳峰值 <b>${fmt(best.peak)}</b> 人`;
+    }
+
+    function showReport() {
+      phase = "report";
+      updateHud(null);
+      const g = SIM.grade(result.peakStranding);
+      const histPeak = SIM.HIST.peakStranding;
+      const reasons = [];
+      if (dec.data === "ai") reasons.push("「仅 AI 历史」让你对 6.6 万夜间抵达与 21 时的降雨毫无防备，应急动作慢了 60 分钟");
+      else if (dec.data === "sm") reasons.push("社媒热度补上了客流盲区，但降雨仍未进入视野，响应慢 30 分钟");
+      else reasons.push("天气预警让你提前落子，响应零延迟");
+      if (dec.res === "-25") reasons.push("被削减的 25% 安保，让雨夜的出园能力跌到临界之下");
+      else if (dec.res === "25") reasons.push("上浮的 25% 安保提供了宝贵冗余");
+      if (dec.limit === "open") reasons.push("不限流让 6.6 万人夜间抵达全部涌入");
+      else if (dec.limit === "tier") reasons.push(`分级限流＋接驳化解了大量场外压力（分流 ${fmt(result.diverted)} 人）`);
+      else reasons.push(`核心闸口限流分流 ${fmt(result.diverted)} 人，但闸外候接仍构成压力`);
+      if (dec.emerg === "C") reasons.push("雨情发生后维持现状，错失了最后的缓冲窗口");
+      else reasons.push(`「${EMERG_NAME[dec.emerg]}」在深夜明显改善了出园速度`);
+      const rep = $("sbReport");
+      rep.hidden = false;
+      const scale = 35000;
+      rep.innerHTML = `
+        <div class="sb2-rhead">
+          <div class="sb2-grade g-${g.cls}">${g.g}</div>
+          <div><h4>${g.t}</h4>
+          <p>峰值滞留 ${fmt(result.peakStranding)} 人（${result.peakTime}）· 历史真实结局 30,414 人（次日 00:05，平台口径）。你的决策：${DATA_NAME[dec.data]} · ${RES_NAME[dec.res]} · ${LIMIT_NAME[dec.limit]} · ${EMERG_NAME[dec.emerg]}。</p></div>
+        </div>
+        <div class="sb2-rstats">
+          <div class="sb2-rstat"><small>峰值滞留压力</small><b class="hot">${fmt(result.peakStranding)}</b></div>
+          <div class="sb2-rstat"><small>出现时刻</small><b>${result.peakTime}</b></div>
+          <div class="sb2-rstat"><small>滞留&gt;8千 持续</small><b>${(result.overSteps * 0.5).toFixed(1)} 小时</b></div>
+          <div class="sb2-rstat"><small>限流分流人数</small><b>${fmt(result.diverted)}</b></div>
+        </div>
+        <div class="sb2-cmp">
+          <div class="sb2-cmp-row"><span>本次推演</span><div class="sb2-cmp-bar"><i class="me" data-w="${Math.min(100, result.peakStranding / scale * 100)}"></i></div><span>${fmt(result.peakStranding)}</span></div>
+          <div class="sb2-cmp-row"><span>历史真实</span><div class="sb2-cmp-bar"><i class="hist" data-w="${Math.min(100, histPeak / scale * 100)}"></i></div><span>${fmt(histPeak)}</span></div>
+        </div>
+        <div class="sb2-review"><b>复盘：</b>${reasons.join("；")}。滞留的根源从来不是单一决策——是<b>数据、资源、限流、应急</b>四道防线共同决定的结果。</div>
+        <div class="again"><button id="sbReplay" class="btn-run">↻ 换一种打法，重新推演</button></div>`;
+      const records = loadRecords();
+      saveRecord({ g: g.g, peak: result.peakStranding, dec: `${DATA_NAME[dec.data]}·${RES_NAME[dec.res]}·${LIMIT_NAME[dec.limit]}·${EMERG_NAME[dec.emerg]}`, t: Date.now() });
+      const best = records.concat([{ g: g.g, peak: result.peakStranding }])
+        .reduce((a, b) => GRADE_ORD[b.g] < GRADE_ORD[a.g] || (GRADE_ORD[b.g] === GRADE_ORD[a.g] && b.peak < a.peak) ? b : a);
+      rep.innerHTML = rep.innerHTML.replace('<div class="sb2-cmp">',
+        `<p class="sb2-recordline">🏅 第 ${records.length + 1} 次推演 · 你的历史最佳：评级 ${best.g} · 峰值 ${fmt(best.peak)} 人</p><div class="sb2-cmp">`);
+      try { rep.scrollIntoView({ block: "center", behavior: "instant" }); }
+      catch (e) { rep.scrollIntoView({ block: "center" }); }
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        rep.querySelectorAll(".sb2-cmp-bar i").forEach(i => { i.style.width = i.dataset.w + "%"; });
+      }));
+      // 历史重演虚线
+      const histRows = SIM.run({ data: "ai", res: "-25", limit: "open", emerg: "C" }).rows;
+      chart.setOption({ series: [{}, {}, {}, {}, {}, { data: histRows.map(x => x.S) }] });
+      $("sbReplay").addEventListener("click", reset);
+      log("🕛 复盘结算完成。历史正在等待你的下一次选择。", "l-good");
+    }
+
+    function reset() {
+      if (timer) clearInterval(timer);
+      dec = { data: "ai", res: "-25", limit: "open", emerg: "C" };
+      result = null; tShown = -1; warned = false; phase = "idle";
+      $("sbReport").hidden = true;
+      $("sbLive").hidden = true;
+      $("sbLog").innerHTML = "";
+      ensureChart().setOption({ series: [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }] });
+      updateHud(null);
+      $("sbStart").hidden = false;
+    }
+
+    $("sbStart").addEventListener("click", function () {
+      this.hidden = true;
+      ensureChart();
+      showChoice("deploy");
+    });
+    updateHud();
+  }
+
+  /* ================= 数字滚动 ================= */
+    function setupCounters() {
+      const els = document.querySelectorAll("[data-count]");
+      const io = new IntersectionObserver(entries => {
+        entries.forEach(e => {
+          if (!e.isIntersecting) return;
+          const el = e.target;
+          io.unobserve(el);
+          const target = parseFloat(el.dataset.count);
+          const dec = parseInt(el.dataset.decimals || "0", 10);
+          const suffix = el.dataset.suffix || "";
+          const t0 = performance.now(), dur = 1300;
+          (function tick(t) {
+            const p = Math.min(1, (t - t0) / dur);
+            const eased = 1 - Math.pow(1 - p, 3);
+            const v = target * eased;
+            el.textContent = (dec ? v.toFixed(dec) : Math.round(v).toLocaleString("zh-CN")) + suffix;
+            if (p < 1) requestAnimationFrame(tick);
+          })(t0);
+        });
+      }, { threshold: 0.3, rootMargin: "0px 0px -20px 0px" });
+      els.forEach(el => io.observe(el));
+    // 2025 全年总量
+    const total = D.monthly.filter(m => m.month.startsWith("2025")).reduce((s, m) => s + m.total_in, 0);
+    const el = document.getElementById("statYearTotal");
+    if (el) el.dataset.count = Math.round(total / 10000);
+  }
+
+  /* ================= 滚动渐显 + 导航 ================= */
+  function setupReveal() {
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+    }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+    document.querySelectorAll(".reveal").forEach(el => {
+      // 深度跳转（锚点/圆点导航）会直接越过视口：已越过的元素立即显现
+      const rect = el.getBoundingClientRect();
+      if (rect.bottom < 0) { el.classList.add("in"); return; }
+      io.observe(el);
+    });
+  }
+  function setupNav() {
+    const bar = document.getElementById("progressBar");
+    const links = document.querySelectorAll("#navLinks a");
+    const secs = [...links].map(a => document.querySelector(a.getAttribute("href")));
+    addEventListener("scroll", () => {
+      const h = document.documentElement;
+      bar.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + "%";
+    }, { passive: true });
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => {
+        if (!e.isIntersecting) return;
+        links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id));
+      });
+    }, { rootMargin: "-40% 0px -55% 0px" });
+    secs.forEach(s => s && io.observe(s));
+  }
+
+  /* ================= 懒加载图表 ================= */
+  function setupCharts() {
+    const builders = [
+      ["gateStrip", buildGateStrip],
+      ["yearScatter", buildYearScatter],
+      ["monthBar", buildMonthBar],
+      ["gateHeat", buildGateHeat],
+      ["nyeCompare", buildNyeCompare],
+      ["reedsLine", buildReedsLine],
+      ["gateSlope", buildGateSlope],
+      ["djCompare", buildDjCompare],
+    ];
+    const done = new Set();
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => {
+        if (!e.isIntersecting) return;
+        const id = e.target.id;
+        if (!done.has(id)) { done.add(id); (builders.find(b => b[0] === id) || [null, () => {}])[1](); }
+        io.unobserve(e.target);
+      });
+    }, { threshold: 0.1 });
+    builders.forEach(([id]) => { const el = document.getElementById(id); if (el) io.observe(el); });
+    // 地图章节懒初始化（进入视口才加载 MapLibre 地图）
+    const mapEl = document.getElementById("mapShell");
+    if (mapEl && window.maplibregl) {
+      const mio = new IntersectionObserver(entries => {
+        entries.forEach(e => {
+          if (e.isIntersecting) { MapChapter.init(); mio.disconnect(); }
+        });
+      }, { threshold: 0.2 });
+      mio.observe(mapEl);
+    }
+    let rt;
+    addEventListener("resize", () => {
+      clearTimeout(rt);
+      rt = setTimeout(() => { charts.forEach(c => c.resize()); buildGateStrip(); }, 180);
+    });
+  }
+
+  /* ================= S2 潮涌地图 ================= */
+  const MapChapter = (function () {
+    let inited = false, map = null, states = [], curIdx = 0;
+    let curVals = {}, playing = false, timer = null, speed = 1, userTouched = false;
+    let panelChart = null, tipEl = null;
+    let labelMks = null, poiMks = [], flowCtx = null, flowPath = null, particles = [], fxStarted = false;
+    let bldOp = 0;
+    const SPEEDS = [[1, 700], [2, 340], [4, 150]];
+    const FLY = {
+      crossyear: { gate: "江汉门", zoom: 14.2 },
+      reeds: { gate: "永清门", zoom: 14.4 },
+      dj25: { gate: "三阳门", zoom: 14.0 },
+      dj26: { gate: "三阳门", zoom: 14.0 },
+    };
+
+    function buildStates() {
+      const base = D.gates.baseline_avg_in_per_gate;
+      const synth = {
+        date: "普通日均值", dateText: "普通日均值", group: "synth",
+        vals: Object.assign({}, base),
+        total: Object.values(base).reduce((s, v) => s + v, 0),
+      };
+      const days = D.daily.map(r => {
+        const vals = {};
+        r.gates.forEach(g => { vals[g.name] = g.in; });
+        return { date: r.date, dateText: r.date.replaceAll("-", "."), group: r.group,
+                 holiday: r.holiday, dup: r.dup_of, vals, total: r.total_in };
+      });
+      return [synth].concat(days);
+    }
+
+    function styleObj() {
+      const G = window.JT_GEO;
+      const empty = { type: "FeatureCollection", features: [] };
+      const src = k => ({ type: "geojson", data: (G && G[k]) || empty });
+      return {
+        version: 8,
+        glyphs: "https://demotiles.maplibre.org/font/{fontstack}/{range}.pbf",
+        sources: {
+          river: src("river"), park: src("park"), context: src("context"),
+          landuse: src("landuse"), buildings: src("buildings"),
+          gates: Object.assign(src("gates"), { promoteId: "name" }),
+        },
+        layers: [
+          { id: "bg", type: "background", paint: { "background-color": "#0a1420" } },
+          { id: "river", type: "fill", source: "river",
+            paint: { "fill-color": "#0c2032", "fill-outline-color": "#173a54" } },
+          { id: "landuse", type: "fill", source: "landuse",
+            paint: { "fill-color": "rgba(64,180,140,.07)" } },
+          { id: "roads", type: "line", source: "context",
+            paint: { "line-color": "rgba(140,170,200,.10)",
+                     "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.8, 15, 2.2] } },
+          { id: "roads-major", type: "line", source: "context",
+            filter: ["==", ["get", "major"], true],
+            paint: { "line-color": "rgba(255,196,130,.28)",
+                     "line-width": ["interpolate", ["linear"], ["zoom"], 12, 1.4, 15, 3] } },
+          { id: "bld-fill", type: "fill", source: "buildings",
+            paint: { "fill-color": "rgba(150,180,210,.055)" } },
+          { id: "bld-3d", type: "fill-extrusion", source: "buildings",
+            paint: {
+              "fill-extrusion-color": ["interpolate", ["linear"], ["get", "h"],
+                10, "#182635", 40, "#22364a", 90, "#2f4a64"],
+              "fill-extrusion-height": ["get", "h"],
+              "fill-extrusion-base": 0,
+              "fill-extrusion-opacity": 0.1,
+            } },
+          { id: "park-fill", type: "fill", source: "park",
+            paint: { "fill-color": "rgba(52,190,170,.09)" } },
+          { id: "park-glow", type: "line", source: "park",
+            paint: { "line-color": "rgba(83,232,212,.6)", "line-width": 9, "line-blur": 6, "line-opacity": 0.16 } },
+          { id: "park-line", type: "line", source: "park",
+            paint: { "line-color": "rgba(94,234,212,.55)", "line-width": 1.8, "line-blur": 0.4 } },
+          { id: "gate-ripple-1", type: "circle", source: "gates",
+            paint: { "circle-radius": ["*", 2.2, radiusExpr()], "circle-color": colorExpr(), "circle-opacity": 0.0 } },
+          { id: "gate-ripple-2", type: "circle", source: "gates",
+            paint: { "circle-radius": ["*", 3.3, radiusExpr()], "circle-color": colorExpr(), "circle-opacity": 0.0 } },
+          { id: "gate-halo", type: "circle", source: "gates",
+            paint: {
+              "circle-radius": ["*", 1.9, radiusExpr()],
+              "circle-color": colorExpr(),
+              "circle-blur": 1.15,
+              "circle-opacity": 0.5,
+            } },
+          { id: "gate-core", type: "circle", source: "gates",
+            paint: {
+              "circle-radius": radiusExpr(),
+              "circle-color": colorExpr(),
+              "circle-opacity": 0.92,
+              "circle-stroke-color": "rgba(255,255,255,.55)",
+              "circle-stroke-width": ["case", ["boolean", ["feature-state", "hover"], false], 2.6, 1],
+            } },
+        ],
+      };
+    }
+    function radiusExpr() {
+      // 半径 ∝ √当日进客流
+      return ["interpolate", ["linear"], ["sqrt", ["number", ["feature-state", "v"], 0]],
+        0, 1.6, 55, 6, 100, 11, 145, 16.5, 195, 23, 260, 30];
+    }
+    function colorExpr() {
+      return ["case", ["==", ["feature-state", "hot"], true], "#ff6b6b", "#4fc3e8"];
+    }
+
+    function setFeature(name, v, hot) {
+      if (!map) return;
+      try {
+        map.setFeatureState({ source: "gates", id: name }, { v: Math.round(v), hot: !!hot });
+      } catch (e) { /* map 未就绪 */ }
+    }
+    function setFeatureState(name, st) {
+      if (!map) return;
+      try { map.setFeatureState({ source: "gates", id: name }, st); } catch (e) {}
+    }
+
+    function hotSet(st) {
+      if (st.group === "baseline" || st.group === "synth") return {};
+      const hot = {};
+      Object.entries(st.vals).sort((a, b) => b[1] - a[1]).slice(0, 3)
+        .forEach(([n, v]) => { if (v >= 4000) hot[n] = true; });
+      return hot;
+    }
+
+    let tweenRaf = null;
+    function applyState(idx, instant) {
+      const st = states[idx];
+      if (!st) return;
+      curIdx = idx;
+      const hot = hotSet(st);
+      const names = new Set([...Object.keys(curVals), ...Object.keys(st.vals)]);
+      const from = {}, to = {};
+      names.forEach(n => {
+        from[n] = curVals[n] || 0;
+        to[n] = st.vals[n] || 0;
+        if (instant) { curVals[n] = to[n]; setFeature(n, to[n], hot[n]); }
+      });
+      if (tweenRaf) cancelAnimationFrame(tweenRaf);
+      if (instant) { updateHud(st, idx); refreshSide(st); return; }
+      const t0 = performance.now(), dur = 380;
+      (function tick(t) {
+        const p = Math.min(1, (t - t0) / dur);
+        const e = 1 - Math.pow(1 - p, 3);
+        names.forEach(n => {
+          const v = from[n] + (to[n] - from[n]) * e;
+          curVals[n] = v;
+          setFeature(n, v, hot[n]);
+        });
+        if (p < 1) tweenRaf = requestAnimationFrame(tick);
+        else refreshSide(st);
+      })(t0);
+      updateHud(st, idx);
+    }
+
+    function refreshSide(st) {
+      updateHotLabels(st);
+      drawSpark();
+    }
+
+    function updateHotLabels(st) {
+      if (!labelMks) return;
+      const hot = hotSet(st);
+      labelMks.forEach(m => {
+        const hv = hot[m.name] ? (st.vals[m.name] || 0) : 0;
+        if (hv >= 4000) {
+          m.el.classList.add("is-hot");
+          m.el.innerHTML = m.name + "<i>" + WAN(hv) + "</i>";
+        } else {
+          m.el.classList.remove("is-hot");
+          m.el.textContent = m.name;
+        }
+      });
+    }
+
+    function updateHud(st, idx) {
+      const dEl = document.getElementById("plyDate");
+      const bEl = document.getElementById("plyBadge");
+      const tEl = document.getElementById("plyTotal");
+      const sEl = document.getElementById("plySlider");
+      if (!dEl) return;
+      dEl.textContent = st.dateText;
+      const cls = { holiday: "b-holiday", reeds: "b-reeds", dujiangjie: "b-dujiangjie", crossyear: "b-crossyear", synth: "b-synth" };
+      bEl.className = "ply-badge " + (cls[st.group] || "");
+      bEl.textContent = st.group === "synth" ? "普通日均值（合成态）"
+        : GROUP_NAME[st.group] + (st.holiday ? "（" + st.holiday + "）" : "");
+      tEl.innerHTML = fmt(st.total) + " <small>人 · 当日全区进客流</small>";
+      if (document.activeElement !== sEl) {
+        sEl.value = idx;
+        sEl.style.setProperty("--fill", (idx / (states.length - 1) * 100) + "%");
+      }
+    }
+
+    function play() {
+      if (playing) return;
+      playing = true;
+      document.getElementById("plyBtn").textContent = "❚❚";
+      const step = SPEEDS.find(s => s[0] === speed)[1];
+      timer = setInterval(() => {
+        if (!mapOnScreen) return;             // 地图离屏时暂停推进，回屏继续
+        let nx = curIdx + 1;
+        if (nx >= states.length) { nx = 1; }  // 循环播放（跳过合成态）
+        applyState(nx);
+        if (nx === states.length - 1) { /* 到尾继续循环 */ }
+      }, step);
+    }
+    function pause() {
+      playing = false;
+      if (timer) clearInterval(timer);
+      timer = null;
+      const b = document.getElementById("plyBtn");
+      if (b) b.textContent = "▶";
+    }
+
+    function flyFor(ev) {
+      if (ev === "baseline" || !map) {
+        map && map.flyTo({ center: [114.3055, 30.6055], zoom: 12.35, pitch: 0, duration: 1200 });
+        return;
+      }
+      const gname = FLY[ev] && FLY[ev].gate;
+      const f = window.JT_GEO.gates.features.find(x => x.properties.name === gname);
+      if (f && FLY[ev]) {
+        map.flyTo({ center: f.geometry.coordinates, zoom: FLY[ev].zoom,
+                    pitch: 0, duration: 1400, essential: true });
+      }
+    }
+
+    function chipTo(ev) {
+      userTouched = true;
+      pause();
+      const dateMap = { crossyear: "2024-12-31", reeds: "2025-11-01", dj25: "2025-07-16", dj26: "2026-07-16" };
+      const idx = ev === "baseline" ? 0 : states.findIndex(s => s.date === dateMap[ev]);
+      applyState(idx < 0 ? 0 : idx);
+      flyFor(ev);
+      const shell = document.getElementById("mapShell");
+      if (shell) { shell.classList.remove("flash"); void shell.offsetWidth; shell.classList.add("flash"); }
+    }
+
+    /* ---- 江面流向粒子 ---- */
+    function initFlow() {
+      const cv = document.getElementById("mapFlow");
+      const line = window.JT_GEO && window.JT_GEO.river_line;
+      if (!cv || !line || !line.features.length) return;
+      flowCtx = cv.getContext("2d");
+      let coords = line.features[0].geometry.coordinates;
+      if (typeof coords[0][0] !== "number") coords = coords.flat();
+      const cum = [0];
+      let total = 0;
+      for (let i = 1; i < coords.length; i++) {
+        total += Math.hypot(coords[i][0] - coords[i - 1][0], coords[i][1] - coords[i - 1][1]);
+        cum.push(total);
+      }
+      flowPath = { pts: coords, cum, total };
+      particles = Array.from({ length: 120 }, () => ({
+        s: Math.random() * total,
+        v: 0.00008 + Math.random() * 0.00013,
+        a: 0.28 + Math.random() * 0.5,
+        w: 1.1 + Math.random() * 1.6,
+        back: 0.0015 + Math.random() * 0.0025,
+      }));
+    }
+    function pointAt(s) {
+      const { pts, cum, total } = flowPath;
+      s = ((s % total) + total) % total;
+      let lo = 0, hi = cum.length - 1;
+      while (lo < hi - 1) { const mid = (lo + hi) >> 1; (cum[mid] <= s ? lo = mid : hi = mid); }
+      const f = (s - cum[lo]) / Math.max(1e-9, cum[hi] - cum[lo]);
+      return [pts[lo][0] + (pts[hi][0] - pts[lo][0]) * f, pts[lo][1] + (pts[hi][1] - pts[lo][1]) * f];
+    }
+    function drawParticles() {
+      if (!flowCtx || !map) return;
+      const cv = document.getElementById("mapFlow");
+      const W = cv.clientWidth, H = cv.clientHeight;
+      if (!W || !H) return;
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+      const ctx = flowCtx;
+      ctx.clearRect(0, 0, W, H);
+      ctx.lineCap = "round";
+      for (const p of particles) {
+        p.s += p.v;
+        const a = pointAt(p.s), b = pointAt(p.s - p.back);
+        const pa = map.project(a), pb = map.project(b);
+        if (pa.x < -30 || pa.x > W + 30 || pa.y < -30 || pa.y > H + 30) continue;
+        ctx.globalAlpha = p.a;
+        ctx.strokeStyle = "#7fd2f5";
+        ctx.lineWidth = p.w;
+        ctx.beginPath();
+        ctx.moveTo(pb.x, pb.y);
+        ctx.lineTo(pa.x, pa.y);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    /* ---- 呼吸光晕 + 热点涟漪 + 粒子（可见性门控 + 30fps 限频，滚动零干扰） ---- */
+    let mapOnScreen = false, fxRunning = false, lastFx = 0;
+    function startFxLoop() {
+      if (fxStarted) return;
+      fxStarted = true;
+      const shell = document.getElementById("mapShell");
+      new IntersectionObserver(entries => {
+        entries.forEach(e => {
+          mapOnScreen = e.isIntersecting;
+          if (mapOnScreen && !fxRunning) {
+            fxRunning = true;
+            lastFx = 0;
+            requestAnimationFrame(fxTick);
+          }
+        });
+      }, { threshold: 0 }).observe(shell);
+    }
+    function fxTick(t) {
+      if (!mapOnScreen) { fxRunning = false; return; }
+      if (t - lastFx >= 33) {           // ~30fps 足够，减半主线程与 GPU 占用
+        lastFx = t;
+        const s = t / 1000;
+        try {
+          map.setPaintProperty("park-glow", "line-opacity", 0.11 + 0.11 * (0.5 + 0.5 * Math.sin(s * 1.3)));
+          const p1 = 0.5 + 0.5 * Math.sin(s * 2.1);
+          map.setPaintProperty("gate-ripple-1", "circle-opacity", 0.30 * p1);
+          map.setPaintProperty("gate-ripple-2", "circle-opacity", 0.20 * (1 - p1));
+          // 建筑挤出：俯视近乎隐匿，倾斜视角显现（按地图俯仰角驱动）
+          const pitch = map.getPitch();
+          const op = pitch < 8 ? 0.08 : Math.min(0.92, 0.08 + (pitch - 8) / 44 * 0.84);
+          if (Math.abs(op - bldOp) > 0.04) {
+            map.setPaintProperty("bld-3d", "fill-extrusion-opacity", op);
+            bldOp = op;
+          }
+        } catch (e) { /* 图层未就绪 */ }
+        drawParticles();
+      }
+      requestAnimationFrame(fxTick);
+    }
+
+    /* ---- 播放器潮位迷你曲线 ---- */
+    function drawSpark() {
+      const cv = document.getElementById("plySpark");
+      if (!cv || !D.daily.length) return;
+      const W = cv.clientWidth || 420, H = 34;
+      if (cv.width !== W * 2) { cv.width = W * 2; cv.height = H * 2; }
+      const ctx = cv.getContext("2d");
+      ctx.setTransform(2, 0, 0, 2, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      const N = D.daily.length;
+      const totals = D.daily.map(r => r.total_in);
+      const max = Math.max(...totals);
+      const bw = W / N;
+      totals.forEach((v, i) => {
+        const h = Math.max(2.5, v / max * (H - 5));
+        ctx.globalAlpha = i === curIdx - 1 ? 1 : 0.5;
+        ctx.fillStyle = GROUP_COLOR[D.daily[i].group] || "#4fc3e8";
+        ctx.fillRect(i * bw + 0.4, H - h, Math.max(1.2, bw - 1.4), h);
+      });
+      if (curIdx >= 1) {
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = "#7adff5";
+        ctx.fillRect((curIdx - 1) * bw - 1, 0, 2, H);
+      }
+      ctx.globalAlpha = 1;
+    }
+    function initSparkSeek() {
+      const cv = document.getElementById("plySpark");
+      if (!cv) return;
+      const seek = e => {
+        const rect = cv.getBoundingClientRect();
+        const i = Math.max(0, Math.min(D.daily.length - 1,
+          Math.round((e.clientX - rect.left) / rect.width * (D.daily.length - 1))));
+        userTouched = true;
+        pause();
+        applyState(i + 1);
+      };
+      cv.addEventListener("pointerdown", e => {
+        seek(e);
+        const mv = ev => seek(ev);
+        const up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); };
+        addEventListener("pointermove", mv);
+        addEventListener("pointerup", up);
+      });
+    }
+
+    /* ---- 3D 倾斜视角 ---- */
+    function init3DToggle() {
+      const btn = document.getElementById("map3d");
+      if (!btn) return;
+      let pitched = false;
+      btn.addEventListener("click", () => {
+        pitched = !pitched;
+        map.easeTo({ pitch: pitched ? 52 : 0, bearing: pitched ? -16 : 0, duration: 1300 });
+        btn.classList.toggle("is-on", pitched);
+        btn.textContent = pitched ? "2D 视角" : "3D 视角";
+      });
+    }
+
+    function chipTo(ev) {
+      userTouched = true;
+      pause();
+      const dateMap = { crossyear: "2024-12-31", reeds: "2025-11-01", dj25: "2025-07-16", dj26: "2026-07-16" };
+      const idx = ev === "baseline" ? 0 : states.findIndex(s => s.date === dateMap[ev]);
+      applyState(idx < 0 ? 0 : idx);
+      flyFor(ev);
+    }
+
+    function openPanel(name) {
+      const panel = document.getElementById("mapPanel");
+      const g = D.gates.baseline_avg_in_per_gate[name] || 0;
+      document.getElementById("mpName").textContent = name;
+      const meta = window.JT_GEO.gates.features.find(f => f.properties.name === name);
+      document.getElementById("mpType").textContent =
+        ((meta && meta.properties.type) || "出入口") + " · " +
+        ((meta && meta.properties.pos === "est") ? "位置估算" : "位置来自 OSM");
+      // 统计
+      let peak = { v: 0, date: "" };
+      const series = [];
+      D.daily.forEach(r => {
+        const gg = r.gates.find(x => x.name === name);
+        const v = gg ? gg.in : 0;
+        series.push([r.date, v, r.group]);
+        if (v > peak.v) peak = { v, date: r.date };
+      });
+      const cyear = D.daily.find(r => r.date === "2024-12-31");
+      const cv = cyear ? (cyear.gates.find(x => x.name === name) || {}).in : null;
+      const d25 = D.daily.find(r => r.date === "2025-07-16");
+      const v25 = d25 ? (d25.gates.find(x => x.name === name) || {}).in : null;
+      const d26 = D.daily.find(r => r.date === "2026-07-16");
+      const v26 = d26 ? (d26.gates.find(x => x.name === name) || {}).in : null;
+      const cell = (label, val, hot) =>
+        `<div class="mp-stat${hot ? " hot" : ""}"><small>${label}</small><b>${val}</b></div>`;
+      document.getElementById("mpStats").innerHTML =
+        cell("普通日日均", fmt(g)) +
+        cell("峰值日 " + peak.date.slice(5).replace("-", "."), fmt(peak.v), true) +
+        cell("峰值 / 普通日", g ? (peak.v / g).toFixed(1) + "×" : "—", true) +
+        cell("跨年夜 24", cv == null ? "—" : fmt(cv)) +
+        cell("渡江节 25", v25 == null ? "—" : fmt(v25)) +
+        cell("渡江节 26", v26 == null ? "—" : fmt(v26));
+      // 迷你折线
+      if (!panelChart) {
+        panelChart = echarts.init(document.getElementById("mpChart"));
+        charts.push(panelChart);
+      }
+      const groups = series.map(s => s[2]);
+      panelChart.setOption({
+        textStyle: { fontFamily: FONT },
+        grid: { left: 44, right: 8, top: 14, bottom: 22 },
+        tooltip: { trigger: "axis", formatter: ps => {
+          const i = ps[0].dataIndex, s = series[i];
+          return `<b>${s[0]}</b> · ${GROUP_NAME[groups[i]]}<br>进客流：${fmt(s[1])} 人`;
+        } },
+        xAxis: { type: "category", data: series.map((s, i) => i),
+          axisLabel: { color: "#5f7186", fontSize: 9, interval: 20,
+            formatter: i => series[i][0].slice(5).replace("-", ".") },
+          axisLine: { lineStyle: { color: "#24374c" } } },
+        yAxis: { type: "value", axisLabel: { color: "#5f7186", fontSize: 9 },
+          splitLine: { lineStyle: { color: "rgba(255,255,255,.06)" } } },
+        series: [{
+          type: "line", data: series.map((s, i) => ({
+            value: s[1],
+            itemStyle: { color: GROUP_COLOR[groups[i]] || "#4fc3e8" },
+          })),
+          symbol: "none", lineStyle: { width: 1.6, color: "#4fc3e8" },
+          markLine: { symbol: "none", silent: true,
+            lineStyle: { color: "#7d90a5", type: "dashed" },
+            label: { color: "#7d90a5", fontSize: 9, formatter: "普通日均" },
+            data: [{ yAxis: g }] },
+        }],
+      });
+      panel.classList.add("open");
+      document.getElementById("mapShell").classList.add("panel-open");
+    }
+
+    function init() {
+      if (inited || !window.maplibregl || !window.JT_GEO) return;
+      inited = true;
+      states = buildStates();
+      map = new maplibregl.Map({
+        container: "map",
+        style: styleObj(),
+        center: [114.3055, 30.6055],
+        zoom: 12.35,
+        attributionControl: false,
+        pitchWithRotate: false,
+        dragRotate: false,
+        maxZoom: 16, minZoom: 10.5,
+      });
+      map.on("load", () => {
+        // feature-state 初始值（避免首帧全 0）
+        states[0] && Object.entries(states[0].vals).forEach(([n, v]) => setFeature(n, v, false));
+        Object.keys(states[0].vals).forEach(n => { curVals[n] = states[0].vals[n]; });
+        addLabels();
+        initFlow();
+        startFxLoop();
+        applyState(0, true);
+        drawSpark();
+        init3DToggle();
+        initSparkSeek();
+        // 自动播放一轮（wow 时刻）
+        setTimeout(() => { if (!userTouched) play(); }, 900);
+      });
+
+      // 门交互
+      let hoverName = null;
+      map.on("click", "gate-core", e => {
+        if (e.features && e.features[0]) openPanel(e.features[0].properties.name);
+      });
+      map.on("mouseenter", "gate-core", () => { map.getCanvas().style.cursor = "pointer"; });
+      map.on("mouseleave", "gate-core", () => {
+        map.getCanvas().style.cursor = "";
+        if (hoverName) { setFeatureState(hoverName, { hover: false }); hoverName = null; }
+        hideTip();
+      });
+      map.on("mousemove", "gate-core", e => {
+        if (!e.features || !e.features[0]) return;
+        const p = e.features[0].properties;
+        if (hoverName && hoverName !== p.name) setFeatureState(hoverName, { hover: false });
+        hoverName = p.name;
+        setFeatureState(hoverName, { hover: true });
+        const v = curVals[p.name] || 0;
+        const st = states[curIdx];
+        const share = st && st.total ? (v / st.total * 100).toFixed(1) : "0";
+        showTip(e.point, `${p.name}${p.pos === "est" ? ' <span class="est">位置估算</span>' : ""}
+          <br><span class="tv">${fmt(Math.round(v))}</span> 人 · 占当日 ${share}%`);
+      });
+
+      // 播放器
+      document.getElementById("plyBtn").addEventListener("click", () => {
+        userTouched = true;
+        playing ? pause() : play();
+      });
+      document.getElementById("plySpeed").addEventListener("click", function () {
+        const i = SPEEDS.findIndex(s => s[0] === speed);
+        speed = SPEEDS[(i + 1) % SPEEDS.length][0];
+        this.textContent = speed + "×";
+        if (playing) { pause(); play(); }
+      });
+      const slider = document.getElementById("plySlider");
+      slider.max = states.length - 1;
+      slider.addEventListener("input", () => {
+        userTouched = true;
+        pause();
+        applyState(+slider.value);
+      });
+      // 事件芯片
+      document.querySelectorAll("#mapChips .mchip").forEach(b => {
+        b.addEventListener("click", () => {
+          document.querySelectorAll("#mapChips .mchip").forEach(x => x.classList.remove("is-on"));
+          b.classList.add("is-on");
+          chipTo(b.dataset.ev);
+        });
+      });
+      document.getElementById("mpClose").addEventListener("click", () => {
+        document.getElementById("mapPanel").classList.remove("open");
+        document.getElementById("mapShell").classList.remove("panel-open");
+      });
+      addEventListener("resize", () => { map && map.resize(); });
+    }
+
+    function addLabels() {
+      const G = window.JT_GEO;
+      // 长江水面字
+      const water = document.createElement("div");
+      water.className = "gate-label";
+      water.style.cssText = "font-size:13px;letter-spacing:6px;color:rgba(120,170,205,.6);font-style:italic;";
+      water.textContent = "长 江";
+      new maplibregl.Marker({ element: water, anchor: "center" })
+        .setLngLat([114.3165, 30.6030]).addTo(map);
+      // 门名标签：普通日客流 Top10 常显，其余放大到 13.4 级再出现（避免低倍拥挤）
+      const baseRank = Object.entries(D.gates.baseline_avg_in_per_gate)
+        .sort((a, b) => b[1] - a[1]).map(x => x[0]);
+      labelMks = [];
+      G.gates.features.forEach(f => {
+        if (f.geometry.coordinates[0] === 0) return;
+        const name = f.properties.name;
+        const el = document.createElement("div");
+        el.className = "gate-label" + (f.properties.pos === "est" ? " est" : "");
+        el.textContent = name;
+        const mk = new maplibregl.Marker({ element: el, anchor: "bottom", offset: [0, -10] })
+          .setLngLat(f.geometry.coordinates).addTo(map);
+        labelMks.push({ name, el, major: baseRank.indexOf(name) < 10 });
+      });
+      const applyZoom = () => {
+        const z = map.getZoom();
+        labelMks.forEach(m => {
+          m.el.style.display = (m.major || z >= 13.4) ? "" : "none";
+        });
+        poiMks.forEach(m => {
+          m.el.style.display = z >= 13.2 ? "" : "none";
+        });
+      };
+      map.on("zoom", applyZoom);
+      applyZoom();
+      // 地标
+      (G.landmarks.features || []).slice(0, 6).forEach(f => {
+        const el = document.createElement("div");
+        el.className = "gate-label";
+        el.style.cssText = "color:rgba(201,162,107,.9);font-size:10px;";
+        el.textContent = "◈ " + f.properties.name;
+        new maplibregl.Marker({ element: el, anchor: "top", offset: [0, 4] })
+          .setLngLat(f.geometry.coordinates).addTo(map);
+      });
+      // 兴趣点（地铁站/博物馆等，放大后显示）
+      poiMks = [];
+      (G.pois.features || []).forEach(f => {
+        const el = document.createElement("div");
+        el.className = "poi-label" + (f.properties.kind === "metro" ? " metro" : "");
+        el.innerHTML = `<i></i>${f.properties.name}`;
+        new maplibregl.Marker({ element: el, anchor: "left", offset: [7, 0] })
+          .setLngLat(f.geometry.coordinates).addTo(map);
+        poiMks.push({ el });
+      });
+    }
+
+    function showTip(point, html) {
+      if (!tipEl) { tipEl = document.createElement("div"); tipEl.className = "map-tip";
+        document.getElementById("mapShell").appendChild(tipEl); }
+      tipEl.innerHTML = html;
+      tipEl.style.left = point.x + "px";
+      tipEl.style.top = point.y + "px";
+      tipEl.style.display = "block";
+    }
+    function hideTip() { if (tipEl) tipEl.style.display = "none"; }
+
+    return { init, chipTo, isReady: () => inited, openPanel };
+  })();
+  window.__jtMap = MapChapter;  // 测试钩子：供截图脚本触发面板
+
+  /* ================= 门级热力日历（进/出可切换） ================= */
+  const heatMode = { v: "in" };   // 当前视角
+  const HEAT_CAP = {
+    in: "进客流视角 · 颜色越亮 = 越接近该门自身的峰值（各门独立归一化，悬停查看当日绝对值与占比）。数据：91 个监测日报表。",
+    out: "出客流视角 · 颜色越亮 = 越接近该门自身的出客流峰值（各门独立归一化）。对比进视角，可以看出哪些门承担了主要的离园疏送压力——量级小的门因基数低，色块同样会饱和。",
+  };
+  function buildGateHeat() {
+    const c = mkChart("gateHeat"); if (!c) return;
+    const gates = Object.entries(D.gates.baseline_avg_in_per_gate)
+      .sort((a, b) => b[1] - a[1]).map(x => x[0]);
+    const days = D.daily;
+    const maxOf = {}, cell = {};
+    gates.forEach(g => maxOf[g] = 1);
+    days.forEach(r => r.gates.forEach(g => {
+      const v = heatMode.v === "in" ? g.in : g.out;
+      maxOf[g.name] = Math.max(maxOf[g.name] || 1, v);
+      cell[g.name + "|" + r.date] = v;
+    }));
+    const dayShare = {}; days.forEach(r => dayShare[r.date] = r.total_in + r.total_out);
+    const data = [];
+    gates.forEach((g, yi) => days.forEach((r, xi) => {
+      const v = cell[g + "|" + r.date] || 0;
+      data.push([xi, yi, +(v / maxOf[g]).toFixed(3), v]);
+    }));
+    const reedsIdx = days.map((r, i) => r.date >= "2025-10-21" && r.date <= "2025-12-20" ? i : -1).filter(i => i >= 0);
+    const reedsA = days[reedsIdx[0]].date.slice(5).replace("-", "."),
+          reedsB = days[reedsIdx[reedsIdx.length - 1]].date.slice(5).replace("-", ".");
+    c.setOption({
+      textStyle: { fontFamily: FONT },
+      grid: { left: 92, right: 12, top: 40, bottom: 40 },
+      tooltip: {
+        formatter: p => {
+          const d = days[p.value[0]], v = p.value[3];
+          const twoWay = dayShare[d.date] || 1;
+          return `<b>${d.date}</b> · ${p.name}<br>${heatMode.v === "in" ? "进" : "出"}客流：<b>${fmt(v)}</b> 人 · 占双向 ${((cell[gates[p.value[1]] + "|" + d.date] || 0) / twoWay * 100).toFixed(1)}%<br>达该门${heatMode.v === "in" ? "进" : "出"}峰值的 ${(p.value[2] * 100).toFixed(0)}%`;
+        },
+      },
+      xAxis: { type: "category", data: days.map(r => r.date.slice(5).replace("-", ".")),
+        axisLabel: {
+          color: "#7c766a", fontSize: 9.5, interval: 5,
+          formatter: (val, idx) => reedsIdx.includes(idx) ? "{r|" + val + "}" : val,
+          rich: { r: { color: "#b8432f", fontWeight: "bold" } },
+        },
+        axisLine: { lineStyle: { color: "#d8d2c6" } }, axisTick: { show: false }, splitArea: { show: false } },
+      yAxis: { type: "category", data: gates,
+        axisLabel: { color: "#7c766a", fontSize: 9.5 },
+        axisLine: { show: false }, axisTick: { show: false } },
+      visualMap: {
+        min: 0, max: 1, calculable: false, orient: "horizontal", left: "center", top: 4,
+        itemWidth: 11, itemHeight: 90, text: ["该门峰值", "0"], textStyle: { color: "#8a8578", fontSize: 10.5 },
+        inRange: { color: ["#10222f", "#14507a", "#1f9dc0", "#ffc95e", "#ff5a3c"] },
+      },
+      series: [{
+        name: "进客流", type: "heatmap", data,
+        label: { show: false },
+        itemStyle: { borderColor: "rgba(250,248,244,.5)", borderWidth: 0.6 },
+        markArea: {
+          silent: true, itemStyle: { color: "rgba(184,67,47,.16)" },
+          label: { color: "#b8432f", fontSize: 11, position: "insideTop", offset: [0, 4] },
+          data: [[{ xAxis: reedsA, name: "芦苇荡期" }, { xAxis: reedsB }]],
+        },
+        emphasis: { itemStyle: { borderColor: "#b8432f", borderWidth: 1.5 } },
+      }],
+    });
+    // 顶部括线标注芦苇荡期（画在单元格上方，按类别像素定位）
+    requestAnimationFrame(() => {
+      try {
+        const x1 = c.convertToPixel({ xAxisIndex: 0 }, reedsIdx[0]);
+        const x2 = c.convertToPixel({ xAxisIndex: 0 }, reedsIdx[reedsIdx.length - 1]);
+        c.setOption({ graphic: [
+          { type: "rect", shape: { x: x1, y: 28, width: x2 - x1, height: 6, r: 3 },
+            style: { fill: "rgba(184,67,47,.55)" } },
+          { type: "text", style: { text: "芦苇荡期 ▾", x: x1 - 8, y: 24, fill: "#b8432f",
+            font: "bold 11px " + FONT, textAlign: "right" } },
+        ] });
+      } catch (e) {}
+    });
+    // 进/出切换（只重算数据与文案，不重建图表）
+    const toggle = document.getElementById("heatToggle");
+    if (toggle && !toggle.dataset.bound) {
+      toggle.dataset.bound = "1";
+      toggle.querySelectorAll("button").forEach(btn => btn.addEventListener("click", () => {
+        if (heatMode.v === btn.dataset.v) return;
+        heatMode.v = btn.dataset.v;
+        toggle.querySelectorAll("button").forEach(x => x.classList.toggle("is-on", x === btn));
+        document.getElementById("gateHeatCap").textContent = HEAT_CAP[heatMode.v];
+        buildGateHeat();
+      }));
+    }
+  }
+
+  /* ================= 全站动效（Lenis + GSAP） ================= */
+  const Motion = (function () {
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let lenis = null;
+
+    function scrollTo(sel) {
+      const target = document.querySelector(sel);
+      if (!target) return;
+      if (lenis) lenis.scrollTo(sel, { offset: -40, duration: 1.4 });
+      else target.scrollIntoView({ behavior: "auto", block: "start" });
+    }
+
+    function heroTitle() {
+      const el = document.getElementById("heroTitle");
+      if (!el) return;
+      const text = el.textContent;
+      el.textContent = "";
+      [...text].forEach((c, i) => {
+        const s = document.createElement("span");
+        s.className = "ch" + (c === "，" ? " comma" : "");
+        s.textContent = c;
+        s.style.animationDelay = (0.15 + i * 0.09) + "s";
+        el.appendChild(s);
+      });
+      requestAnimationFrame(() => el.classList.add("ready"));
+    }
+
+    function heroTide() {
+      const cv = document.getElementById("heroTide");
+      if (!cv) return;
+      const ctx = cv.getContext("2d");
+      let W, H, heroVisible = true;
+      const resize = () => {
+        // 半分辨率渲染 + CSS 拉伸：blur 像素成本 1/4
+        W = cv.width = Math.max(2, Math.round(cv.clientWidth / 2));
+        H = cv.height = Math.max(2, Math.round(cv.clientHeight / 2));
+      };
+      resize();
+      addEventListener("resize", resize);
+      new IntersectionObserver(entries => {
+        entries.forEach(e => {
+          const was = heroVisible;
+          heroVisible = e.isIntersecting;
+          if (heroVisible && !was) requestAnimationFrame(loop);
+        });
+      }, { threshold: 0 }).observe(cv);
+      const bands = [
+        { amp: 26, len: 0.0032, speed: 0.00045, y: 0.58, col: "rgba(83,200,232,.10)" },
+        { amp: 34, len: 0.0021, speed: -0.0003, y: 0.70, col: "rgba(83,200,232,.07)" },
+        { amp: 20, len: 0.0045, speed: 0.0006, y: 0.82, col: "rgba(184,67,47,.09)" },
+      ];
+      let last = 0;
+      function loop(t) {
+        if (!heroVisible) return;               // hero 离屏即停，滚动零干扰
+        if (t - last >= 50) {                   // ~20fps 足够（慢速氛围动画）
+          last = t;
+          ctx.clearRect(0, 0, W, H);
+          bands.forEach(b => {
+            const yb = H * b.y;
+            ctx.beginPath();
+            ctx.moveTo(0, yb);
+            for (let x = 0; x <= W; x += 6) {
+              ctx.lineTo(x, yb + Math.sin(x * b.len + t * b.speed) * b.amp);
+            }
+            ctx.lineTo(W, H);
+            ctx.lineTo(0, H);
+            ctx.closePath();
+            ctx.filter = "blur(9px)";
+            ctx.fillStyle = b.col;
+            ctx.fill();
+            ctx.filter = "none";
+          });
+        }
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    }
+
+    function setupLenis() {
+      if (reduced || !window.Lenis) return;
+      lenis = new Lenis({ duration: 1.1, smoothWheel: true });
+      if (window.gsap && window.ScrollTrigger) {
+        lenis.on("scroll", ScrollTrigger.update);
+        gsap.ticker.add(t => lenis.raf(t * 1000));
+        gsap.ticker.lagSmoothing(0);
+      } else {
+        const raf = t => { lenis.raf(t); requestAnimationFrame(raf); };
+        requestAnimationFrame(raf);
+      }
+      document.querySelectorAll("#navLinks a, .nav-brand").forEach(a => {
+        a.addEventListener("click", e => {
+          const sel = a.getAttribute("href");
+          if (sel.length > 1 && document.querySelector(sel)) {
+            e.preventDefault();
+            lenis.scrollTo(sel, { offset: -40, duration: 1.4 });
+          }
+        });
+      });
+    }
+
+    function scrubReveal(chartSel) {
+      const el = document.querySelector(chartSel);
+      if (!el || !window.gsap) return;
+      // 遮罩盖板 scaleX 收起：纯合成器动画，不触发图表重绘
+      const wrap = document.createElement("div");
+      wrap.className = "scrub-wrap";
+      const cover = document.createElement("div");
+      cover.className = "scrub-cover";
+      el.parentNode.insertBefore(wrap, el);
+      wrap.appendChild(el);
+      wrap.appendChild(cover);
+      gsap.fromTo(cover, { scaleX: 1 }, {
+        scaleX: 0, ease: "none",
+        scrollTrigger: { trigger: wrap, start: "top 90%", end: "top 30%", scrub: 0.5 },
+      });
+    }
+
+    function setupScenes() {
+      if (reduced || !window.gsap || !window.ScrollTrigger) return;
+      gsap.registerPlugin(ScrollTrigger);
+      // 章节过场卡：大字浮现放大、钩子文案随滚动进出
+      document.querySelectorAll(".divider").forEach(dv => {
+        const ch = dv.querySelector(".d-char");
+        const hook = dv.querySelector(".d-hook");
+        gsap.timeline({ scrollTrigger: { trigger: dv, start: "top top", end: "bottom bottom", scrub: 0.6 } })
+          .fromTo(ch, { opacity: 0, scale: 0.82 }, { opacity: 1, scale: 1.04, ease: "none" })
+          .to(ch, { opacity: 0.22, scale: 1.18, ease: "none" })
+          .fromTo(hook, { opacity: 0, y: 34 }, { opacity: 1, y: 0, ease: "none" }, 0.3)
+          .to(hook, { opacity: 0, y: -26, ease: "none" }, 0.85);
+      });
+      // 失灵两章：图表随滚动逐日揭示
+      scrubReveal("#nyeCompare");
+      scrubReveal("#reedsLine");
+    }
+
+    function init() {
+      heroTitle();
+      if (!reduced) heroTide();
+      setupLenis();
+      setupScenes();
+    }
+    return { init, reduced, scrollTo };
+  })();
+
+  /* ================= 右侧圆点导航 / 移动端目录 / 对比滑块 ================= */
+  function initNavExtras() {
+    const nav = document.getElementById("dotnav");
+    if (nav) {
+      const secs = [
+        ["hero", "首页"], ["scene", "序章·场景"], ["mapview", "潮涌地图"], ["pulse", "全年脉动"],
+        ["nye", "失灵·跨年夜"], ["reeds", "失灵·芦苇荡"], ["diag", "诊断"], ["adapt", "调适与再造"],
+        ["success", "成效·渡江节"], ["sandbox", "决策沙盘"], ["ending", "启示"],
+      ];
+      const btns = secs.map(([id, n]) => {
+        const btn = document.createElement("button");
+        btn.dataset.n = n;
+        btn.setAttribute("aria-label", "跳转到" + n);
+        btn.addEventListener("click", () => Motion.scrollTo("#" + id));
+        nav.appendChild(btn);
+        return [id, btn];
+      });
+      const io = new IntersectionObserver(entries => {
+        entries.forEach(e => {
+          if (!e.isIntersecting) return;
+          btns.forEach(([id, b]) => b.classList.toggle("on", id === e.target.id));
+        });
+      }, { rootMargin: "-45% 0px -50% 0px" });
+      secs.forEach(([id]) => { const s = document.getElementById(id); if (s) io.observe(s); });
+    }
+    const menu = document.getElementById("mobileMenu");
+    if (menu) {
+      document.getElementById("menuBtn").addEventListener("click", () => { menu.hidden = false; });
+      document.getElementById("menuClose").addEventListener("click", () => { menu.hidden = true; });
+      menu.querySelectorAll("a").forEach(a => a.addEventListener("click", e => {
+        e.preventDefault();
+        menu.hidden = true;
+        Motion.scrollTo(a.getAttribute("href"));
+      }));
+    }
+    const slider = document.getElementById("djSlider");
+    if (slider) {
+      const set = x => {
+        const r = slider.getBoundingClientRect();
+        const pos = Math.max(8, Math.min(92, (x - r.left) / r.width * 100));
+        slider.style.setProperty("--pos", pos + "%");
+      };
+      slider.addEventListener("pointerdown", e => {
+        e.preventDefault();
+        slider.setPointerCapture(e.pointerId);
+        set(e.clientX);
+        const mv = ev => set(ev.clientX);
+        const up = () => {
+          slider.removeEventListener("pointermove", mv);
+          slider.removeEventListener("pointerup", up);
+        };
+        slider.addEventListener("pointermove", mv);
+        slider.addEventListener("pointerup", up);
+      });
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    setupReveal();
+    setupNav();
+    setupCounters();
+    setupCharts();
+    initSandbox();
+    initNavExtras();
+    Motion.init();
+  });
+})();

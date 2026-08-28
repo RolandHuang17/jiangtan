@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>江滩潮涌，智防破局 · 交互式数据叙事</title>
+<meta name="description" content="临江地带大型集会活动中人流+风险智治的路径研究——以汉口江滩智能系统为例。基于 104 份真实客流监测数据的交互式案例叙事。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="江滩潮涌，智防破局 · 交互式数据叙事">
+<meta property="og:description" content="91 个监测日 × 21 个出入口的真实客流数据，一条「失灵—调适—成功」的治理叙事线，外加可亲手指挥的 12·31 夜间推演沙盘。">
+<meta property="og:image" content="assets/img/og-cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="stylesheet" href="assets/vendor/maplibre-gl.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌊</text></svg>">
+</head>
+<body>
+
+<!-- ============ 顶部导航 ============ -->
+<nav id="topnav">
+  <div class="nav-inner">
+    <a class="nav-brand" href="#hero">江滩潮涌<span>·</span>智防破局</a>
+    <div class="nav-links" id="navLinks">
+      <a href="#scene">场景</a>
+      <a href="#mapview">地图</a>
+      <a href="#pulse">脉动</a>
+      <a href="#nye">跨年夜</a>
+      <a href="#reeds">芦苇荡</a>
+      <a href="#diag">诊断</a>
+      <a href="#adapt">调适</a>
+      <a href="#success">成效</a>
+      <a href="#sandbox">沙盘</a>
+      <a href="#ending">启示</a>
+    </div>
+  </div>
+  <div class="nav-progress"><i id="progressBar"></i></div>
+</nav>
+<button id="menuBtn" aria-label="打开目录">☰</button>
+<div id="mobileMenu" hidden>
+  <button id="menuClose" aria-label="关闭目录">×</button>
+  <p class="mm-title">江滩潮涌 · 智防破局</p>
+  <a href="#hero">首页</a><a href="#scene">序章 · 场景</a><a href="#mapview">潮涌地图</a><a href="#pulse">全年脉动</a><a href="#nye">失灵 · 跨年夜</a><a href="#reeds">失灵 · 芦苇荡</a><a href="#diag">诊断</a><a href="#adapt">调适与再造</a><a href="#success">成效 · 渡江节</a><a href="#sandbox">决策沙盘</a><a href="#ending">启示</a>
+</div>
+<nav id="dotnav" aria-label="章节导航"></nav>
+
+<!-- ============ S0 Hero ============ -->
+<header id="hero" class="sec sec--dark hero">
+  <div class="hero-bg" aria-hidden="true"></div>
+  <canvas id="heroTide" aria-hidden="true"></canvas>
+  <div class="wrap hero-inner">
+    <p class="hero-kicker reveal">公共管理案例 · 创新作品 · 交互式数据叙事</p>
+    <h1 class="hero-title reveal" id="heroTitle">江滩潮涌，智防破局</h1>
+    <p class="hero-sub reveal">临江地带大型集会活动中「人流 + 风险」智治的路径研究<br>—— 以汉口江滩智能系统为例</p>
+    <div class="hero-meta reveal">
+      <span class="chip">91 个监测日</span>
+      <span class="chip">13 个月度汇总</span>
+      <span class="chip">21 个出入口</span>
+      <span class="chip">2024.12 – 2026.07</span>
+    </div>
+    <p class="hero-note reveal">全部图表基于江滩办客流监测系统真实数据构建</p>
+  </div>
+  <div class="hero-waves" aria-hidden="true">
+    <svg viewBox="0 0 1440 120" preserveAspectRatio="none">
+      <path class="wave w1" d="M0,64 C240,110 480,20 720,54 C960,88 1200,30 1440,64 L1440,120 L0,120 Z"/>
+      <path class="wave w2" d="M0,84 C260,40 520,110 780,80 C1040,50 1240,100 1440,78 L1440,120 L0,120 Z"/>
+    </svg>
+  </div>
+  <div class="hero-cue" aria-hidden="true"><span></span></div>
+</header>
+
+<!-- ============ 过场 · 夜 ============ -->
+<section class="divider" id="div-night">
+  <div class="divider-sticky">
+    <span class="d-char">夜</span>
+    <p class="d-hook">一场雨，如何击穿一次自信的决策</p>
+  </div>
+</section>
+
+<!-- ============ S1 场景 ============ -->
+<section id="scene" class="sec">
+  <div class="wrap">
+    <p class="kicker reveal">序章 · 场景</p>
+    <h2 class="reveal">六公里岸线，一座城市的<em>客厅</em></h2>
+    <p class="lead reveal">汉口江滩是长江边最大的开放型滨水空间：岸线狭长、出入口有限、活动集聚度高、多部门共同管辖。它既是市民的休闲客厅与城市的文旅名片，也是观察大型集会人流风险治理的天然实验场。</p>
+
+    <div class="grid3 reveal">
+      <div class="statcard"><b class="num" data-count="6">0</b><i>公里</i><small>狭长滨江岸线，疏散纵深有限</small></div>
+      <div class="statcard"><b class="num" data-count="21">0</b><i>个</i><small>客流监测出入口，进出双向计量</small></div>
+      <div class="statcard"><b class="num" id="statYearTotal" data-count="0" data-suffix="万">0</b><i>人次</i><small>2025 年全年进客流（据 12 个月度报表加总）</small></div>
+    </div>
+
+    <div class="panel reveal">
+      <div class="chart chart--strip" id="gateStrip"></div>
+      <p class="caption">21 个监测出入口 · 气泡大小 = 普通日进客流规模。按客流规模示意排布，非精确地理坐标。数据：2025 年 25 个普通监测日日均。</p>
+    </div>
+
+    <p class="lead reveal">平日里，这里的客流温和有序。但每逢大型集会——节庆、赛事、网红景观——潮水般的人流便会在数小时内涌向这有限的出入口。<b>潮水何时来、有多大，能不能被提前看见？</b>这是本案例的起点。</p>
+  </div>
+</section>
+
+<!-- ============ S2 潮涌地图 ============ -->
+<section id="mapview" class="sec sec--dark sec--map">
+  <div class="wrap">
+    <p class="kicker kicker--dark reveal">第一章 · 潮涌地图</p>
+    <h2 class="reveal">在真实江滩上，<em>看潮水</em>涌向哪些门</h2>
+    <p class="lead reveal">这是汉口江滩的真实地理：6 公里岸线夹在沿江大道与长江之间。点选事件、或按下播放键——21 个出入口的气泡随逐日客流涨落，你能亲眼看到每一波潮水从哪个门涌入园区。</p>
+  </div>
+
+  <div class="map-shell reveal" id="mapShell">
+    <div id="map"></div>
+    <canvas id="mapFlow" aria-hidden="true"></canvas>
+
+    <div class="map-chips" id="mapChips">
+      <button class="mchip is-on" data-ev="baseline">普通日</button>
+      <button class="mchip" data-ev="crossyear">跨年夜 12.31</button>
+      <button class="mchip" data-ev="reeds">芦苇荡 11.1 峰值</button>
+      <button class="mchip" data-ev="dj25">渡江节 2025</button>
+      <button class="mchip" data-ev="dj26">渡江节 2026</button>
+    </div>
+    <button class="map-3d" id="map3d" title="切换倾斜视角">3D 视角</button>
+
+    <div class="map-legend">
+      <p class="lg-title">当日进客流（人）</p>
+      <div class="lg-bubbles">
+        <span class="lg-b" style="--r:4"><i></i>1千</span>
+        <span class="lg-b" style="--r:9"><i></i>5千</span>
+        <span class="lg-b" style="--r:14"><i></i>2万</span>
+        <span class="lg-b" style="--r:20"><i></i>5万</span>
+      </div>
+      <p class="lg-note">点击气泡查看门的 91 日客流曲线<br>标注「位置估算」的门为 OSM 未收录、沿园区边界推算</p>
+    </div>
+
+    <div class="map-panel" id="mapPanel">
+      <button class="mp-close" id="mpClose" aria-label="关闭">×</button>
+      <p class="mp-type" id="mpType">—</p>
+      <h4 class="mp-name" id="mpName">—</h4>
+      <div class="mp-stats" id="mpStats"></div>
+      <div class="mp-chart" id="mpChart"></div>
+      <p class="mp-cap">该门 91 个监测日进客流 · 虚线为普通日均值</p>
+    </div>
+
+    <div class="map-player" id="mapPlayer">
+      <button id="plyBtn" class="ply-btn" aria-label="播放">▶</button>
+      <div class="ply-mid">
+        <div class="ply-head">
+          <span class="ply-date" id="plyDate">2025.01.10</span>
+          <span class="ply-badge" id="plyBadge">普通监测日</span>
+          <span class="ply-total" id="plyTotal">—</span>
+        </div>
+        <canvas id="plySpark" class="ply-spark" height="34"></canvas>
+        <input type="range" id="plySlider" class="ply-slider" min="0" max="90" value="0" step="1">
+      </div>
+      <button id="plySpeed" class="ply-speed">1×</button>
+    </div>
+
+    <p class="map-attrib">地图几何 © OpenStreetMap 贡献者 · 汉口江滩客流监测数据</p>
+  </div>
+</section>
+
+<!-- ============ S3 全年脉动 ============ -->
+<section id="pulse" class="sec sec--tint">
+  <div class="wrap">
+    <p class="kicker reveal">第二章 · 全年脉动</p>
+    <h2 class="reveal">把一年摊开看：<em>尖峰</em>在哪里</h2>
+    <p class="lead reveal">从 2024 年末到 2026 年盛夏的 91 个监测日里，普通日客流稳定在 2–6 万人次；而几个异常醒目的尖峰，分别对应假期、网红景观与节庆活动——正是这些尖峰，考验着智能系统的预判能力。</p>
+
+    <div class="panel reveal">
+      <div class="chart chart--tall" id="yearScatter"></div>
+      <p class="caption">91 个监测日的进客流（含 2024.12.31 与 2026.7.16 两个区外日期）。虚线为普通日均值 3.87 万（已剔除两个假日样本）。悬停查看单日明细。</p>
+    </div>
+
+    <div class="panel reveal">
+      <div class="chart" id="monthBar"></div>
+      <p class="caption">2024.12–2025.12 共 13 个月进客流（据月度报表）。蓝色柱为跨年夜所在月（12.31 单日 107,286 人）；红色柱为芦苇花海观赏期（2025 年 10–12 月）。</p>
+    </div>
+
+    <h3 class="sub-title reveal">每一扇门的节律</h3>
+    <p class="lead reveal">把 21 个门 × 91 个监测日摊成一张热力图：每一行是一扇门的"心跳"，每一列是一天。芦苇荡期的整片"燃烧"和假期孤立的亮斑清晰可辨。<b>切换「出客流」，还能看到每扇门的疏送节律——哪些门承担了主要的离园压力。</b></p>
+    <div class="panel reveal">
+      <div class="heat-toggle" id="heatToggle">
+        <button class="is-on" data-v="in">进客流</button>
+        <button data-v="out">出客流</button>
+      </div>
+      <div class="chart chart--heat" id="gateHeat"></div>
+      <p class="caption" id="gateHeatCap">进客流视角 · 颜色越亮 = 越接近该门自身的峰值（各门独立归一化，悬停查看当日绝对值与占比）。数据：91 个监测日报表。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ============ S3 失灵一：跨年夜 ============ -->
+<section id="nye" class="sec sec--dark">
+  <div class="wrap">
+    <p class="kicker kicker--dark reveal">失灵 · 第一幕</p>
+    <h2 class="reveal">被削减的冗余：<em>2024 跨年夜</em></h2>
+    <p class="lead reveal">这是智能系统的一次「自信的失灵」：模型给出的数字看似笃定，治理方据此做出了资源决策——而现实，在深夜陡然转向。</p>
+
+    <div class="steps">
+      <div class="step reveal"><b>01</b><div><h4>平日的模型</h4><p>客流监测系统基于历史规律外推：跨年夜客流量预计平稳可控。</p></div></div>
+      <div class="step reveal"><b>02</b><div><h4>一次自信的决策</h4><p>治理方单一依赖 AI 测算结果，将备用安保与配套设施削减了 <b class="hl">25%</b>。</p></div></div>
+      <div class="step reveal"><b>03</b><div><h4>意料之外的变量</h4><p>当晚突遇降雨，游客出园速度骤降；远超预期的客流持续涌入。</p></div></div>
+      <div class="step step--bad reveal"><b>04</b><div><h4>失灵的代价</h4><p>累计滞留峰值达 <b class="hl">30,414</b> 人，出现在次日零点过后——元旦凌晨 00:05。</p></div></div>
+    </div>
+
+    <div class="duo">
+      <div class="panel panel--dark reveal">
+        <div class="chart" id="nyeCompare"></div>
+        <p class="caption">2024 年 12 月：31 天进客流构成。其余 30 天日均 35,747 人（由月总量推算），跨年夜实际 107,286 人——单日约占全月 <b>9.1%</b>。</p>
+      </div>
+      <div class="reveal">
+        <div class="bignum-card">
+          <span class="bignum" id="nyeShare" data-count="9.1" data-decimals="1" data-suffix="%">0</span>
+          <p>跨年夜单日进客流<br>占当月全月比重</p>
+        </div>
+        <div class="bignum-card">
+          <span class="bignum" data-count="3.0" data-decimals="1" data-suffix="倍">0</span>
+          <p>跨年夜客流是平常日的倍数</p>
+        </div>
+        <div class="bignum-card">
+          <span class="bignum" data-count="1.04" data-decimals="2" data-suffix="万">0</span>
+          <p>园内净增在场人数<br>（进 107,286 − 出 96,885）</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="duo duo--shots">
+      <figure class="shot reveal">
+        <img src="assets/img/crossyear-cumulative.png" alt="汉口江滩视频综合管理平台：2024年12月31日累计滞留曲线截图">
+        <figcaption>累计口径 · 累计进 214,542 / 累计出 193,746 / 最高累计滞留 <b>30,414</b> 人，出现在次日零点过后（平台口径，约为表内数据 2 倍，滞留数字以此为准）。</figcaption>
+      </figure>
+      <figure class="shot reveal">
+        <img src="assets/img/crossyear-period.png" alt="汉口江滩视频综合管理平台：2024年12月31日时段进出与滞留截图">
+        <figcaption>时段口径 · 每 5 分钟粒度：最高时段进 2,654 / 出 3,642 人，时段滞留峰值 1,106 人。18 时后进出持续高位，深夜出园潮清晰可见。</figcaption>
+      </figure>
+    </div>
+
+    <blockquote class="callout callout--dark reveal">失灵归因：模型依赖过强 —— 预测被当成了决策的全部依据；而天气这个最大变量，从未进入模型。</blockquote>
+  </div>
+</section>
+
+<!-- ============ 过场 · 潮 ============ -->
+<section class="divider" id="div-tide">
+  <div class="divider-sticky">
+    <span class="d-char">潮</span>
+    <p class="d-hook">看不见的流量，正从哪扇门涌入？</p>
+  </div>
+</section>
+
+<!-- ============ S4 失灵二：芦苇荡 ============ -->
+<section id="reeds" class="sec sec--dark">
+  <div class="wrap">
+    <p class="kicker kicker--dark reveal">失灵 · 第二幕</p>
+    <h2 class="reveal">看不见的流量：<em>2025 芦苇花海</em></h2>
+    <p class="lead reveal">2025 年 10 月下旬起，汉口江滩的芦苇花海在短视频平台走红。线上热度在数周内转化为线下潮水——而系统的数据源里，根本没有「短视频热度」这个变量。</p>
+
+    <div class="panel panel--dark reveal">
+      <div class="chart chart--tall" id="reedsLine"></div>
+      <p class="caption">芦苇荡期 61 个连续监测日（10.21–12.20）逐日进客流。红色实心点为周六日，虚线为普通日均值 3.87 万。峰值日 11.1（周六）达 161,448 人，是普通日均值的 4.2 倍。</p>
+    </div>
+
+    <div class="duo">
+      <div class="panel panel--dark reveal">
+        <div class="chart" id="gateSlope"></div>
+        <p class="caption">各主要出入口进客流占比：普通日均值 → 峰值日 11.1。永清门（靠近芦苇荡核心区）占比由 9.7% 跃升至 23.0%。</p>
+      </div>
+      <div class="reveal">
+        <div class="bignum-card">
+          <span class="bignum" data-count="9.9" data-decimals="1" data-suffix="倍">0</span>
+          <p>永清门 11.1 当日进客流（37,078）<br>是其普通日均值（3,744）的倍数</p>
+        </div>
+        <blockquote class="callout callout--dark">失灵归因：热点数据缺位 —— 公安客流监测系统未接入短视频平台热度数据，仍按历史规律预判，实际客流被<b>低估近 3 倍</b>。</blockquote>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ S5 诊断 ============ -->
+<section id="diag" class="sec">
+  <div class="wrap">
+    <p class="kicker reveal">第三章 · 诊断</p>
+    <h2 class="reveal">两次失灵，四个<em>病根</em></h2>
+    <p class="lead reveal">技术赋能并不必然带来治理有效。复盘两次失灵，问题出在数据、算法、组织、制度四个相互咬合的环节上。</p>
+    <div class="grid2x2">
+      <div class="diagcard reveal"><b class="diagtag">数据之困</b><h4>热点缺位</h4><p>短视频热度、极端天气等新型变量未纳入数据源，模型「看不见」网红流量，也「看不见」降雨。</p></div>
+      <div class="diagcard reveal"><b class="diagtag">算法之偏</b><h4>依赖过强</h4><p>历史规律外推在突发场景中失灵，而治理方单一依赖 AI 测算结果，缺乏人工经验的校准环节。</p></div>
+      <div class="diagcard reveal"><b class="diagtag">组织之隔</b><h4>权责分割</h4><p>公安、城运、交通、文旅、安保环卫多主体并存，数据壁垒与系统权责分割制约跨部门联动。</p></div>
+      <div class="diagcard reveal"><b class="diagtag">制度之缺</b><h4>兜底不足</h4><p>应急资源按「最优预测」配置，缺乏冗余设计与分级响应的制度安排，一旦预测失真便无险可守。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 过场 · 韧 ============ -->
+<section class="divider" id="div-resil">
+  <div class="divider-sticky">
+    <span class="d-char">韧</span>
+    <p class="d-hook">失灵之后，一套系统如何学会变强</p>
+  </div>
+</section>
+
+<!-- ============ S6 调适 ============ -->
+<section id="adapt" class="sec sec--tint">
+  <div class="wrap">
+    <p class="kicker reveal">第四章 · 调适与再造</p>
+    <h2 class="reveal">从「技术依赖」走向<em>人机协同</em></h2>
+    <p class="lead reveal">失灵推动了一轮系统重构：数据源扩容、仿真前置、人工兜底、部门联动——智能系统开始与制度规则、人工经验重新适配。</p>
+
+    <div class="timeline reveal">
+      <div class="tl-item"><span class="tl-year">2016</span><p>公安大客流风险洞察系统上线，江滩人流治理进入实时监测时代。</p></div>
+      <div class="tl-item tl-bad"><span class="tl-year">2024.12</span><p>跨年夜：过度依赖 AI 测算、削减安保，遭遇降雨大面积滞留。</p></div>
+      <div class="tl-item tl-good"><span class="tl-year">2025.07</span><p>渡江节：城运中心引入三维人流仿真参与前置推演，实现精准调度。</p></div>
+      <div class="tl-item tl-bad"><span class="tl-year">2025.10</span><p>芦苇花海：新型「网红流量」绕过系统数据源，预判再度失灵。</p></div>
+      <div class="tl-item tl-good"><span class="tl-year">2026.07</span><p>渡江节：AI 无人机全面加持，空地协同保障水平再上台阶。</p></div>
+    </div>
+
+    <div class="grid2x2">
+      <div class="fixcard reveal"><h4>🔗 数据融合</h4><p>把短视频热度、天气预警等新变量接进预测模型，让系统「看见」流量从哪里来。</p></div>
+      <div class="fixcard reveal"><h4>🎛️ 仿真前置</h4><p>三维人流仿真用于活动前的方案推演：限流分区、动线设计在图上先跑一遍。</p></div>
+      <div class="fixcard reveal"><h4>🧭 人工兜底</h4><p>一线经验校准算法输出：预测给出区间，指挥部保留向上调整资源的权力。</p></div>
+      <div class="fixcard reveal"><h4>🤝 跨部门联动</h4><p>公安、城运、交通、文旅、安保环卫围绕同一张态势图共同决策、分级响应。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ S7 成效：渡江节 ============ -->
+<section id="success" class="sec">
+  <div class="wrap">
+    <p class="kicker reveal">第五章 · 成效检验</p>
+    <h2 class="reveal">同一天，两届渡江节：<em>对比</em></h2>
+    <p class="lead reveal">渡江节每年 7 月 16 日如期而至——总客流规模不大，但傍晚渡江时段的瞬时滞留压力极大。调适后的系统，交出了怎样的答卷？</p>
+
+    <div class="grid2 reveal">
+      <div class="statcard statcard--cmp"><small>2025 · 7·16</small><b>14,802</b><i>峰值累计滞留（人）</i><small>出现在 20:10–20:15</small></div>
+      <div class="statcard statcard--cmp statcard--good"><small>2026 · 7·16</small><b>12,978</b><i>峰值累计滞留（人）</i><small>出现在 20:00–20:05 · 较上年 −12.3%</small></div>
+    </div>
+
+    <div class="panel reveal">
+      <div class="chart" id="djCompare"></div>
+      <p class="caption">两届渡江节主要出入口进客流对比（表内口径：全日进客流 38,045 → 36,235）。三阳门、江汉门始终是双主力；2026 年黄埔门车行未出现在报表中。</p>
+    </div>
+
+    <div class="cmp-wrap reveal">
+      <div class="cmp-slider" id="djSlider">
+        <img class="base" src="assets/img/dujiangjie26-cumulative.png" alt="2026年7月16日渡江节累计滞留曲线截图">
+        <img class="top" src="assets/img/dujiangjie25-cumulative.png" alt="2025年7月16日渡江节累计滞留曲线截图">
+        <span class="cmp-lbl l-left">2025 · 峰值 14,802</span>
+        <span class="cmp-lbl l-right">2026 · 峰值 12,978</span>
+        <div class="cmp-handle" id="djHandle"><i></i></div>
+      </div>
+      <p class="caption">拖动分割线，左右擦除对比两届渡江节（平台截图口径）。右侧 2026 年在同等客流压力下，滞留峰值下降 12.3%；且出客流（36,335）已略高于进客流（36,235）——离园速度首次反超入园，疏散效率实质性提升。</p>
+    </div>
+
+    <details class="fold reveal">
+      <summary>查看两届渡江节「时段进出与滞留」明细截图</summary>
+      <div class="duo duo--shots">
+        <figure class="shot"><img src="assets/img/dujiangjie25-period.png" alt="2025渡江节时段滞留统计截图"><figcaption>2025-07-16 时段进出客流与时段滞留</figcaption></figure>
+        <figure class="shot"><img src="assets/img/dujiangjie26-period.png" alt="2026渡江节时段滞留统计截图"><figcaption>2026-07-16 时段进出客流与时段滞留</figcaption></figure>
+      </div>
+    </details>
+
+    <blockquote class="callout reveal">同样的节假日、同样的滨水空间、同样的瞬时高峰——变化的是治理体系：仿真前置、数据扩容、空地协同。调适，被验证是有效的。</blockquote>
+  </div>
+</section>
+
+<!-- ============ 过场 · 演 ============ -->
+<section class="divider" id="div-sim">
+  <div class="divider-sticky">
+    <span class="d-char">演</span>
+    <p class="d-hook">这一次，指挥台交给你</p>
+  </div>
+</section>
+
+<!-- ============ S8 决策沙盘 ============ -->
+<section id="sandbox" class="sec sec--dark sandbox">
+  <div class="wrap">
+    <p class="kicker kicker--dark reveal">决策沙盘 · 仿真推演</p>
+    <h2 class="reveal">12·31 指挥室之夜：<em>你</em>来执掌这次跨年</h2>
+    <p class="lead reveal">这不是选择题，而是一次完整的夜间推演：18:00 到次日 00:30，每 30 分钟一个时间步。你将做出四次关键决策——每一次都会真实改变仿真模型的走向。目标只有一个：把滞留压到最低。</p>
+
+    <div class="sb2-shell reveal" id="sb2Shell">
+      <div class="sb2-left">
+        <div class="sb2-clock">
+          <b id="sbClock">18:00</b>
+          <span>2024.12.31 · 夜</span>
+          <i id="sbWeather" class="w-clear">☀ 夜间晴</i>
+        </div>
+        <div class="sb2-stats">
+          <div class="sb2-stat"><small>在园人数</small><b id="sbP">8,000</b></div>
+          <div class="sb2-stat"><small>滞留压力</small><b id="sbS" class="c-red">0</b></div>
+          <div class="sb2-stat"><small>出园能力/步</small><b id="sbC">—</b></div>
+          <div class="sb2-stat"><small>场外候接</small><b id="sbQ">0</b></div>
+        </div>
+        <div class="sb2-track" id="sbTrack">
+          <div class="sb2-node" data-n="0"><i></i><b>勤务部署</b><span>18:00</span></div>
+          <div class="sb2-node" data-n="1"><i></i><b>闸口限流</b><span>20:30</span></div>
+          <div class="sb2-node" data-n="2"><i></i><b>雨情应急</b><span>21:00</span></div>
+          <div class="sb2-node" data-n="3"><i></i><b>复盘结算</b><span>00:30</span></div>
+        </div>
+        <div class="sb2-records" id="sbRecords">暂无推演记录 · 完成一次推演后生成战绩</div>
+      </div>
+      <div class="sb2-center">
+        <div class="sb2-chart-head">
+          <span class="sb2-chart-title">夜间态势 · 到达 / 离园 / 在园 / 滞留</span>
+          <span class="sb2-live" id="sbLive" hidden><i></i>实时推演中</span>
+        </div>
+        <div class="sb2-chart" id="sbChart"></div>
+        <div class="sb2-nightbar" id="sbNightbar" aria-hidden="true">
+          <i class="rain"></i><i class="cursor" id="sbCursor"></i>
+        </div>
+        <div class="sb2-nightbar-labels"><span>18:00</span><span>21:00</span><span>00:00</span><span>00:30</span></div>
+        <div class="sb2-btns"><button id="sbStart" class="btn-run">▶ 接班·开始推演</button></div>
+      </div>
+      <div class="sb2-right">
+        <h5>指挥室日志</h5>
+        <div class="sb2-log" id="sbLog"></div>
+      </div>
+
+      <div class="sb2-choice" id="sbChoice" hidden>
+        <div class="sb2-cards" id="sbCards"></div>
+        <button id="sbConfirm" class="btn-run">确认决策 · 继续</button>
+      </div>
+    </div>
+
+    <div class="sb2-report" id="sbReport" hidden></div>
+    <p class="sb-note reveal">* 仿真为教学推演模型：客流曲线按当晚真实数据（全天进客流 107,286 人）示意标定，结局数值为模型输出而非历史记录；历史滞留峰值 30,414 人来自江滩办平台截图。</p>
+  </div>
+</section>
+
+<!-- ============ S9 尾声 ============ -->
+<section id="ending" class="sec">
+  <div class="wrap">
+    <p class="kicker reveal">尾声 · 启示</p>
+    <h2 class="reveal">潮涌依旧，<em>智治</em>已非昨日</h2>
+    <p class="lead reveal">从两次失灵到两届渡江节的平稳度过，汉口江滩给出的答案不是「更聪明的算法」，而是一套技术与人共同进化的治理机制。</p>
+
+    <div class="grid3">
+      <div class="endcard reveal"><b>壹</b><h4>技术赋能 ≠ 治理有效</h4><p>算法只能在已知变量里寻找规律；把新变量接入系统，是治理问题，不是技术问题。</p></div>
+      <div class="endcard reveal"><b>贰</b><h4>冗余不是浪费</h4><p>按「最优预测」配置的资源，在预测失真的那一刻就是唯一的安全边际。</p></div>
+      <div class="endcard reveal"><b>叁</b><h4>人是最后的兜底</h4><p>人工经验校准算法、制度规则约束决策、多元协同兜住风险——这是人机协同韧性治理的内核。</p></div>
+    </div>
+
+    <details class="fold reveal">
+      <summary>数据来源与口径说明</summary>
+      <ul class="notes">
+        <li>数据来源：武汉市江滩管理办公室客流监测系统（汉口江滩，2024.12–2026.07），共 104 份进出客流报表。</li>
+        <li>12.12 与 12.11 两份日报表内容完全一致（疑似导出重复），时序图中已标注。</li>
+        <li>江汉门 2025 年 3–4 月多个监测日进出客流为 0（疑似闸口改造关闭），门级对比时已注意此口径。</li>
+        <li>个别报表门数不足 21 个（如 25.1.10 缺 7 个门），缺失处按无数据处理。</li>
+        <li>平台截图的「累计进出」约为表内数据的 2 倍（统计口径差异）：总量对比统一采用表内口径，滞留数字仅有截图口径，均已在图注标明。</li>
+        <li>「普通日均值 3.87 万」基于 2025 年 25 个随机监测日计算，已剔除清明（4.4）与五一（5.3）两个假日样本。</li>
+        <li>地图几何（园区边界、长江水面、道路）来自 OpenStreetMap 真实数据；21 个门中 5 个为 OSM 精确记录（南门/临江门/兰陵门/洞庭门/大智门），其余 16 个门 OSM 未收录点位，按相邻路口、门级结构或园区边界推算，图中以「位置估算」标注。</li>
+        <li>地图建筑轮廓（1,502 栋）为 OSM 真实数据；建筑高度取 OSM 标签值，缺失者按风格化示意高度渲染（10–44 米），仅用于空间氛围表达，不代表真实楼高。</li>
+      </ul>
+    </details>
+
+    <details class="fold reveal">
+      <summary>技术工具说明（对应大赛 2000 字文字说明）</summary>
+      <ul class="notes">
+        <li>数据清洗：Python + openpyxl，将 104 份 xlsx 报表解析为结构化 JSON 数据集（可复跑脚本 scripts/prepare_data.py）。</li>
+        <li>可视化：Apache ECharts 5（本地化部署，离线可演示）；交互叙事与决策沙盘：原生 HTML/CSS/JavaScript 实现，无需服务器。</li>
+        <li>AI 辅助：大语言模型辅助完成文案组织、代码生成与图表设计；全部数据事实与关键论断均经人工比对原始报表核验。</li>
+        <li>创作过程、使用方式与教学研讨赋能方式详见随作品提交的 2000 字文字说明。</li>
+      </ul>
+    </details>
+
+    <footer class="site-foot">
+      <p>公共管理案例大赛 · 创新作品（交互网页/程序） · 本页面所有数字均可回溯至原始客流报表</p>
+      <p class="foot-dim">数据仅供案例教学与研究使用 · 闸门示意图非精确地理坐标</p>
+    </footer>
+  </div>
+</section>
+
+<script src="assets/data/data.js"></script>
+<script src="assets/data/geo/geo.js"></script>
+<script src="assets/vendor/echarts.min.js"></script>
+<script src="assets/vendor/maplibre-gl.js"></script>
+<script src="assets/js/sim.js"></script>
+<script src="assets/vendor/gsap.min.js"></script>
+<script src="assets/vendor/ScrollTrigger.min.js"></script>
+<script src="assets/vendor/lenis.min.js"></script>
+<script src="assets/js/main.js"></script>
+</body>
+</html>
