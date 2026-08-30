@@ -1732,15 +1732,15 @@
     function setupScenes() {
       if (reduced || !window.gsap || !window.ScrollTrigger) return;
       gsap.registerPlugin(ScrollTrigger);
-      // 章节过场卡：大字浮现放大、钩子文案随滚动进出
+      // 章节过场卡：进入视口即快速浮现，停留大部分行程，尾段才交棒
       document.querySelectorAll(".divider").forEach(dv => {
         const ch = dv.querySelector(".d-char");
         const hook = dv.querySelector(".d-hook");
-        gsap.timeline({ scrollTrigger: { trigger: dv, start: "top top", end: "bottom bottom", scrub: 0.6 } })
-          .fromTo(ch, { opacity: 0, scale: 0.82 }, { opacity: 1, scale: 1.04, ease: "none" })
-          .to(ch, { opacity: 0.22, scale: 1.18, ease: "none" })
-          .fromTo(hook, { opacity: 0, y: 34 }, { opacity: 1, y: 0, ease: "none" }, 0.3)
-          .to(hook, { opacity: 0, y: -26, ease: "none" }, 0.85);
+        gsap.timeline({ scrollTrigger: { trigger: dv, start: "top 70%", end: "bottom bottom", scrub: 0.6 } })
+          .fromTo(ch, { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1.02, ease: "none", duration: 0.22 })
+          .fromTo(hook, { opacity: 0, y: 30 }, { opacity: 1, y: 0, ease: "none", duration: 0.16 }, 0.1)
+          .to(hook, { opacity: 0, y: -22, ease: "none", duration: 0.16 }, 0.84)
+          .to(ch, { opacity: 0.15, scale: 1.1, ease: "none", duration: 0.18 }, 0.82);
       });
       // 失灵两章：图表随滚动逐日揭示
       scrubReveal("#nyeCompare");

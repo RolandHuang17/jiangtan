@@ -156,7 +156,7 @@ img { max-width: 100%; display: block; }
 
 /* ---------- 章节过场卡 ---------- */
 .divider {
-  position: relative; height: 240vh; background: var(--night);
+  position: relative; height: 150vh; background: var(--night);
   display: flex; align-items: center; justify-content: center; overflow: hidden;
 }
 .divider::before {
@@ -845,7 +845,7 @@ img { max-width: 100%; display: block; }
   .hero { min-height: 86vh; }
   .bignum { font-size: 42px; }
   .hero-title { white-space: normal; font-size: clamp(40px, 11vw, 64px); }
-  .divider { height: 190vh; }
+  .divider { height: 130vh; }
   .divider-sticky { height: 100vh; }
   .map-chips { max-width: calc(100% - 100px); }
   .map-shell.panel-open .map-3d { right: 14px; }   /* 移动端面板是底部抽屉，按钮不移动 */
