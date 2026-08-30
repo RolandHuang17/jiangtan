@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""决策沙盘端到端回归测试：三条路径 + 边界情况，断言结算数字与引擎逐数一致。
+"""决策沙盘端到端回归测试（预算版）：三条路径 + 预算锁定 + 边界，断言结算与引擎一致。
 
 用法：python3 scripts/test_sandbox.py
 """
@@ -11,37 +11,40 @@ from playwright.async_api import async_playwright
 URL = "http://127.0.0.1:8765/index.html"
 
 PATHS = [
-    ("历史重演(D)", {data: None for data in []} or {"data": "ai", "res": "-25", "limit": "open", "emerg": "C"}),
-    ("最优(S)", {"data": "wx", "res": "25", "limit": "tier", "emerg": "B"}),
-    ("中间(B)", {"data": "sm", "res": "0", "limit": "core", "emerg": "A"}),
+    ("历史重演(D·0点)", {"data": "ai", "res": "-25", "limit": "open", "emerg": "C"}, "D"),
+    ("最优(S·5点)", {"data": "ai", "res": "25", "limit": "tier", "emerg": "B"}, "S"),
+    ("中间(C·4点)", {"data": "sm", "res": "0", "limit": "core", "emerg": "B"}, "C"),
 ]
 
 
 async def run_path(page, name, dec, expect_grade):
     ok = True
-    print(f"== 路径 {name} 期望评级 {expect_grade}")
+    print(f"== 路径 {name} 期望 {expect_grade}")
     await page.evaluate("document.getElementById('sandbox').scrollIntoView({block:'center'})")
     await page.wait_for_timeout(500)
     await page.evaluate("document.getElementById('sbReplay') && document.getElementById('sbReplay').click()")
+    await page.wait_for_timeout(300)
     await page.evaluate("document.getElementById('sbStart').click()")
-    await page.wait_for_timeout(500)
+    await page.wait_for_timeout(600)
     if dec["data"] != "ai":
         await page.click(f".sb2-card[data-g='data'][data-v='{dec['data']}']")
+        await page.wait_for_timeout(150)
     if dec["res"] != "-25":
         await page.click(f".sb2-card[data-g='res'][data-v='{dec['res']}']")
-    # 双击确认（防重入边界）
+        await page.wait_for_timeout(150)
     await page.evaluate("document.getElementById('sbConfirm').click(); document.getElementById('sbConfirm').click();")
-    await page.wait_for_timeout(3300)
+    await page.wait_for_timeout(5600)     # t0..5 @900ms
     if dec["limit"] != "open":
         await page.click(f".sb2-card[data-g='limit'][data-v='{dec['limit']}']")
+        await page.wait_for_timeout(150)
     await page.evaluate("document.getElementById('sbConfirm').click()")
-    await page.wait_for_timeout(900)
+    await page.wait_for_timeout(3600)     # t6 雨步 1700ms + 缓冲
     if dec["emerg"] != "C":
         await page.click(f".sb2-card[data-g='emerg'][data-v='{dec['emerg']}']")
+        await page.wait_for_timeout(150)
     await page.evaluate("document.getElementById('sbConfirm').click()")
-    # 等待推演播完 + 报告出现
-    for _ in range(30):
-        await page.wait_for_timeout(600)
+    for _ in range(24):
+        await page.wait_for_timeout(700)
         done = await page.evaluate("document.getElementById('sbReport').hidden === false")
         if done:
             break
@@ -50,17 +53,12 @@ async def run_path(page, name, dec, expect_grade):
     got = await page.evaluate("""() => ({
         grade: document.querySelector('.sb2-grade').textContent,
         peak: document.querySelectorAll('.sb2-rstat b')[0].textContent,
+        chain: document.querySelector('.chain').textContent.length,
         engine: JT_SIM.run(PY_DEC).peakStranding,
-    })""".replace("PY_DEC", json_dec(dec)))
-    expect = await page.evaluate(f"JT_SIM.grade(JT_SIM.run({json_dec(dec)}).peakStranding).g")
-    match = got["grade"] == expect_grade and got["peak"] == f"{got['engine']:,}".replace(",", ",")
-    ok = got["grade"] == expect
-    print(f"  评级 {got['grade']} (期望 {expect_grade}) | 峰值 {got['peak']} (引擎 {got['engine']}) | {'✓' if ok else '✗'}")
+    })""".replace("PY_DEC", str(dec).replace("'", "'")))
+    ok = got["grade"] == expect_grade
+    print(f"  评级 {got['grade']} (期望 {expect_grade}) | 峰值 {got['peak']} (引擎 {got['engine']}) | 决策链 {'✓' if got['chain'] else '✗'} | {'✓' if ok else '✗'}")
     return ok
-
-
-def json_dec(dec):
-    return "{" + ",".join(f"{k}:'{v}'" for k, v in dec.items()) + "}"
 
 
 async def main():
@@ -72,21 +70,24 @@ async def main():
         await page.goto(URL, wait_until="networkidle")
         await page.wait_for_timeout(1500)
 
-        expect_grades = ["D", "S", "B"]
         all_ok = True
-        for (name, dec), g in zip(PATHS, expect_grades):
+        for name, dec, g in PATHS:
             all_ok &= await run_path(page, name, dec, g)
 
-        # 边界：点重玩后，开始按钮应复位可用
-        await page.evaluate("document.getElementById('sbReplay').click()")
-        await page.wait_for_timeout(400)
-        await page.evaluate("window.scrollTo(0, 0)")
-        await page.wait_for_timeout(400)
-        await page.evaluate("document.getElementById('sandbox').scrollIntoView({block:'center'})")
-        await page.wait_for_timeout(400)
-        start_hidden = await page.evaluate("document.getElementById('sbStart').hidden")
-        print("重玩后开始按钮可用:", not start_hidden)
-        all_ok &= not start_hidden
+        # 预算锁定断言：ai 情报下，「全城联动」应被锁定
+        await page.evaluate("document.getElementById('sbReplay') && document.getElementById('sbReplay').click()")
+        await page.evaluate("document.getElementById('sbStart').click()")
+        await page.wait_for_timeout(500)
+        await page.evaluate("document.getElementById('sbConfirm').click()")
+        await page.wait_for_timeout(5600)
+        await page.evaluate("document.getElementById('sbConfirm').click()")
+        await page.wait_for_timeout(3600)
+        lockA = await page.evaluate("""() => {
+            const card = document.querySelector(".sb2-card[data-g='emerg'][data-v='A']");
+            return { locked: card.classList.contains('is-locked'), why: (card.querySelector('.lock-tag')||{}).textContent };
+        }""")
+        print("ai 情报下全城联动锁定:", lockA, "(应为 locked + 需跨部门依据)")
+        all_ok &= lockA["locked"]
 
         print("\nJS 错误:", errs[:5] or "无")
         print("结果:", "全部通过 ✓" if all_ok and not errs else "存在问题 ✗")

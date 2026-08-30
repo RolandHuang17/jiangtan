@@ -341,24 +341,24 @@
     if (!SIM || !document.getElementById("sbChart")) return;
 
     const DATA_OPTS = [
-      { v: "ai", n: "仅 AI 历史预测", p: "历史模型预估 6.0 万人，与常年持平，平稳可控。", e: "代价：应急响应延迟 60 分钟", t: "情报盲区" },
-      { v: "sm", n: "＋ 社媒热度感知", p: "接入短视频热度：热度指数飙升，预估升至 9.0 万人。", e: "响应延迟 30 分钟", t: "热度修正" },
-      { v: "wx", n: "＋ 天气预警联动", p: "多源融合预估 10.5 万人，且已知 21 时前后有降雨。", e: "可提前部署 · 响应零延迟", t: "多源融合" },
+      { v: "ai", n: "仅 AI 历史预测", p: "历史模型预估 6.0 万人，与常年持平，平稳可控。", e: "代价：应急响应延迟 60 分钟", c: 0 },
+      { v: "sm", n: "＋ 社媒热度感知", p: "接入短视频热度：热度指数飙升，预估升至 9.0 万人。", e: "响应延迟 30 分钟", c: 1 },
+      { v: "wx", n: "＋ 天气预警联动", p: "多源融合预估 10.5 万人，且已知 21 时前后有降雨。", e: "可提前部署 · 响应零延迟", c: 2 },
     ];
     const RES_OPTS = [
-      { v: "-25", n: "削减 25% 安保", p: "AI 说今夜平稳——备用安保与配套设施撤下，「精打细算」。", t: "风险" },
-      { v: "0", n: "标准配置", p: "按重大节假日预案：全员在岗，应急通道预留。", t: "按预案" },
-      { v: "25", n: "上浮 25%", p: "额外预备队待命，疏运力量加倍。多花的每一分都是冗余。", t: "冗余" },
+      { v: "-25", n: "削减 25% 安保", p: "AI 说今夜平稳——备用安保与配套设施撤下，「精打细算」。", c: 0 },
+      { v: "0", n: "标准配置", p: "按重大节假日预案：全员在岗，应急通道预留。", c: 1 },
+      { v: "25", n: "上浮 25%", p: "额外预备队待命，疏运力量加倍。多花的每一分都是冗余。", c: 2 },
     ];
     const LIMIT_OPTS = [
-      { v: "open", n: "全部闸口开放", p: "保障抵达体验，不限流。夜间约 6.6 万人将全部涌入。", t: "体验优先" },
-      { v: "core", n: "核心闸口限流", p: "热点闸口分段放行，抵达约减 28%；闸外将出现候接队伍。", t: "平衡" },
-      { v: "tier", n: "分级限流＋接驳", p: "三级限流＋接驳车疏散，抵达约减半，场外压力大部分被化解。", t: "安全优先" },
+      { v: "open", n: "全部闸口开放", p: "保障抵达体验，不限流。夜间约 6.6 万人将全部涌入。", c: 0 },
+      { v: "core", n: "核心闸口限流", p: "热点闸口分段放行，抵达约减 28%；闸外将出现候接队伍。", c: 1 },
+      { v: "tier", n: "分级限流＋接驳", p: "三级限流＋接驳车疏散，抵达约减半，场外压力大部分被化解。", c: 2 },
     ];
     const EMERG_OPTS = [
-      { v: "A", n: "全城联动", p: "地铁延时运营＋全园广播错峰引导，深夜出园能力大幅提升。", t: "跨部门" },
-      { v: "B", n: "加开应急通道", p: "启用备用出口与防滑设施，雨天出园能力显著恢复。", t: "现场处置" },
-      { v: "C", n: "维持现状", p: "不采取额外措施，按现有能力处置。", t: "观望" },
+      { v: "A", n: "全城联动", p: "地铁延时运营＋全园广播错峰引导，深夜出园能力大幅提升。", c: 2, need: "需非仅AI情报支撑" },
+      { v: "B", n: "加开应急通道", p: "启用备用出口与防滑设施，雨天出园能力显著恢复。", c: 1 },
+      { v: "C", n: "维持现状", p: "不采取额外措施，按现有能力处置。", c: 0 },
     ];
     const BASE_LOGS = {
       0: "🎬 18:00 交接班。在园 8,000 人，跨年夜勤务开始。",
@@ -480,37 +480,60 @@
     function showChoice(key) {
       phase = key;
       pending = key; picks = {};
-      const wrap = $("sbChoice"), cards = $("sbCards");
+      const wrap = $("sbChoice"), cards = $("sbCards"), budgetEl = $("sbBudget");
       let title = "", sub = "", groups = [];
       if (key === "deploy") {
-        title = "18:00 勤务部署"; sub = "今晚怎么守？两项部署现在定，接班后不可更改。";
+        title = "18:00 勤务部署"; sub = "协调点数只有 5 点——今晚把稀缺的跨部门协同花在刀刃上。";
         groups = [
-          { name: "预测数据源", opts: DATA_OPTS, pick: "data", cur: dec.data },
-          { name: "安保资源", opts: RES_OPTS, pick: "res", cur: dec.res },
+          { name: "① 情报 — 你能看见什么", pick: "data", opts: DATA_OPTS, cur: dec.data },
+          { name: "② 力量 — 你能调多少", pick: "res", opts: RES_OPTS, cur: dec.res },
         ];
       } else if (key === "limit") {
         title = "20:30 闸口限流决策"; sub = "前沿报告进园压力增大，而夜间高峰尚未到来。";
-        groups = [{ name: "限流方案", opts: LIMIT_OPTS, pick: "limit", cur: dec.limit }];
+        groups = [{ name: "③ 限流方案", pick: "limit", opts: LIMIT_OPTS, cur: dec.limit }];
       } else if (key === "emerg") {
         title = "21:00 雨情应急";
         sub = `降雨开始。基于「${DATA_NAME[dec.data]}」，你的应急措施将在 ${DELAY_TXT[dec.data]}后完全生效。`;
-        groups = [{ name: "应急响应", opts: EMERG_OPTS, pick: "emerg", cur: dec.emerg }];
+        groups = [{ name: "④ 应急响应", pick: "emerg", opts: EMERG_OPTS, cur: dec.emerg }];
       }
       wrap.hidden = false;
-      cards.innerHTML = `<div class="sb2-title" style="flex-basis:100%">${title}<small>${sub}</small></div>` +
-        groups.map(g =>
-          `<div class="sb2-gcap" style="flex-basis:100%">${g.name}</div>` +
-          g.opts.map(o => `
-          <div class="sb2-card ${o.v === g.cur ? "is-on" : ""}" data-g="${g.pick}" data-v="${o.v}">
-            <div class="sb2-card-head"><h6>${o.n}</h6><span class="tag">${o.t || ""}</span></div>
-            <p>${o.p}</p><em>${o.e || ""}</em>
-          </div>`).join("")).join("");
-      cards.querySelectorAll(".sb2-card").forEach(c => c.addEventListener("click", () => {
-        cards.querySelectorAll(`.sb2-card[data-g="${c.dataset.g}"]`).forEach(x => x.classList.remove("is-on"));
-        c.classList.add("is-on");
-        picks[c.dataset.g] = c.dataset.v;
-      }));
+
+      const committed = key === "deploy" ? 0
+        : key === "limit" ? SIM.COST.data[dec.data] + SIM.COST.res[dec.res]
+        : SIM.COST.data[dec.data] + SIM.COST.res[dec.res] + SIM.COST.limit[dec.limit];
       groups.forEach(g => { picks[g.pick] = g.cur; });
+
+      function render() {
+        const used = Object.keys(picks).reduce((s, k) => s + SIM.COST[k][picks[k]], 0) + committed;
+        const remain = SIM.BUDGET - used;
+        budgetEl.innerHTML =
+          `<span>协调点数</span> ${"●".repeat(Math.max(0, remain))}${"○".repeat(Math.max(0, used))}` +
+          `<i>已用 ${used} / ${SIM.BUDGET}</i>`;
+        cards.innerHTML = `<div class="sb2-title" style="flex-basis:100%">${title}<small>${sub}</small></div>` +
+          groups.map(g =>
+            `<div class="sb2-gcap" style="flex-basis:100%">${g.name}</div>` +
+            g.opts.map(o => {
+              const on = o.v === picks[g.pick];
+              const otherUsed = used - SIM.COST[g.pick][picks[g.pick]] + o.c;
+              const locked = otherUsed > SIM.BUDGET || (g.pick === "emerg" && o.v === "A" && dec.data === "ai");
+              const lockWhy = (g.pick === "emerg" && o.v === "A" && dec.data === "ai") ? "需跨部门依据" : "预算不足";
+              return `<div class="sb2-card ${on ? "is-on" : ""} ${locked ? "is-locked" : ""}" data-g="${g.pick}" data-v="${o.v}">
+                <div class="sb2-card-head"><h6>${o.n}</h6><span class="ccost">${o.c ? "●".repeat(o.c) + " " + o.c + " 点" : "免费"}</span></div>
+                <span class="tag">${o.t || ""}</span>
+                <p>${o.p}</p><em>${o.e || ""}</em>
+                ${locked ? `<span class="lock-tag">${lockWhy}</span>` : ""}
+              </div>`;
+            }).join("")).join("");
+        cards.querySelectorAll(".sb2-card").forEach(c => c.addEventListener("click", () => {
+          if (c.classList.contains("is-locked")) return;
+          cards.querySelectorAll(`.sb2-card[data-g="${c.dataset.g}"]`).forEach(x => x.classList.remove("is-on"));
+          c.classList.add("is-on");
+          picks[c.dataset.g] = c.dataset.v;
+          render();
+        }));
+        $("sbConfirm").textContent = `确认决策 · 消耗 ${used - committed} 点`;
+      }
+      render();
       updateHud();
     }
 
@@ -539,10 +562,10 @@
     function startRun(from, to, nextPhase) {
       phase = "run";
       tShown = from - 1;
-      const stepMs = 460;
       $("sbLive").hidden = false;
-      timer = setInterval(() => {
-        if (!sbOnScreen) return;             // 沙盘离屏时暂停推进，回屏继续
+      const BASE_MS = 900;
+      const tick = () => {
+        if (!sbOnScreen) { timer = setTimeout(tick, 300); return; }   // 沙盘离屏时等待，回屏继续
         tShown++;
         const prev = tShown > 0 ? result.rows[tShown - 1] : null;
         const r = result.rows[tShown];
@@ -565,11 +588,15 @@
           log(`🚨 滞留压力突破 1 万人，各主要出口持续满负荷。`, "l-warn");
         }
         if (tShown >= to) {
-          clearInterval(timer); timer = null;
+          timer = null;
           $("sbLive").hidden = true;
           next(nextPhase);
+          return;
         }
-      }, stepMs);
+        // 降雨步长停顿 1.7s（事件感），其余 900ms
+        timer = setTimeout(tick, tShown === 6 ? 1700 : BASE_MS);
+      };
+      timer = setTimeout(tick, BASE_MS);
     }
 
     function next(np) {
@@ -622,12 +649,17 @@
       const rep = $("sbReport");
       rep.hidden = false;
       const scale = 35000;
+      const chainHtml = `<div class="chain">
+        <span>情报 <b>${DATA_NAME[dec.data]}</b></span><span>安保 <b>${RES_NAME[dec.res]}</b></span>
+        <span>限流 <b>${LIMIT_NAME[dec.limit]}</b></span><span>应急 <b>${EMERG_NAME[dec.emerg]}</b></span>
+        <span>协调消耗 <b>${SIM.costOf(dec)}/${SIM.BUDGET} 点</b></span></div>`;
       rep.innerHTML = `
         <div class="sb2-rhead">
           <div class="sb2-grade g-${g.cls}">${g.g}</div>
           <div><h4>${g.t}</h4>
-          <p>峰值滞留 ${fmt(result.peakStranding)} 人（${result.peakTime}）· 历史真实结局 30,414 人（次日 00:05，平台口径）。你的决策：${DATA_NAME[dec.data]} · ${RES_NAME[dec.res]} · ${LIMIT_NAME[dec.limit]} · ${EMERG_NAME[dec.emerg]}。</p></div>
+          <p>峰值滞留 ${fmt(result.peakStranding)} 人（${result.peakTime}）· 历史真实结局 30,414 人（次日 00:05，平台口径）。</p></div>
         </div>
+        ${chainHtml}
         <div class="sb2-rstats">
           <div class="sb2-rstat"><small>峰值滞留压力</small><b class="hot">${fmt(result.peakStranding)}</b></div>
           <div class="sb2-rstat"><small>出现时刻</small><b>${result.peakTime}</b></div>
@@ -659,7 +691,8 @@
     }
 
     function reset() {
-      if (timer) clearInterval(timer);
+      if (timer) { clearTimeout(timer); timer = null; }
+      $("sbLive").hidden = true;
       dec = { data: "ai", res: "-25", limit: "open", emerg: "C" };
       result = null; tShown = -1; warned = false; phase = "idle";
       $("sbReport").hidden = true;

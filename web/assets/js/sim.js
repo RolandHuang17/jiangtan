@@ -1,4 +1,5 @@
-/* 潮涌沙盘 · 12·31 夜间客流 compartments 仿真引擎（纯计算，无 DOM） */
+/* 潮涌沙盘 · 12·31 夜间客流 compartments 仿真引擎 v2
+   新增：协调点数预算制 + 跨决策耦合规则（预算 = 跨部门协同的稀缺性） */
 (function (glob) {
   "use strict";
 
@@ -13,24 +14,40 @@
   // 离园意愿（在园人数中每步想离开的比例）
   const BETA = [0.10, 0.10, 0.12, 0.15, 0.18, 0.22, 0.30, 0.38, 0.46, 0.54, 0.62, 0.70, 0.75, 0.75];
 
-  // 安保资源 → 基础出园能力（人/步）
-  const CAP = { "-25": 2400, "0": 5000, "25": 6600 };
-  // 数据源 → 应急响应延迟（步）：仅AI 60 分钟 / +社媒 30 分钟 / +天气预警 0（提前部署）
+  // ===== 决策成本（协调点数）：跨部门协同是稀缺资源 =====
+  const COST = {
+    data:  { ai: 0, sm: 1, wx: 2 },          // 情报接入需要跨部门协调
+    res:   { "-25": 0, "0": 1, "25": 2 },     // 安保规模占编制
+    limit: { open: 0, core: 1, tier: 2 },     // 限流方案要公安牵头
+    emerg: { C: 0, B: 1, A: 2 },              // 全城联动级别最高
+  };
+  const BUDGET = 5;
+
+  // 数据源 → 应急响应延迟（步）
   const DELAY = { ai: 2, sm: 1, wx: 0 };
-  // 限流方案 → 到达折减与场外候接比例（限流不等于消失：核心闸口限流会在闸外排队，分级限流+接驳可疏散大部分）
+  // 限流方案 → 到达折减 / 场外候接比例
   const LIMIT = { open: 1.0, core: 0.72, tier: 0.50 };
   const QUEUE = { open: 0, core: 0.60, tier: 0.12 };
-  // 应急方案 → 降雨出园能力折减（措施生效后）
+  // 应急方案 → 降雨出园能力折减
   const RAINF = { A: 0.65, B: 0.80, C: 0.48 };
+  // 安保规模 → 基础出园能力
+  const CAP = { "-25": 2400, "0": 5000, "25": 6600 };
 
   function run(dec) {
-    // dec = { data:'ai|sm|wx', res:'-25|0|25', limit:'open|core|tier', emerg:'A|B|C' }
+    // dec = { data, res, limit, emerg }
     const delay = DELAY[dec.data];
-    const eff = RAIN_T + delay;            // 应急措施生效时间步
+    const eff = RAIN_T + delay;
     const cap0 = CAP[dec.res];
     const limF = LIMIT[dec.limit];
-    const qF = QUEUE[dec.limit];
-    const rF = RAINF[dec.emerg];
+    let qF = QUEUE[dec.limit];
+    const rF0 = RAINF[dec.emerg];
+
+    // ---- 耦合规则（每条都对应案例中可解释的机制）----
+    const res25 = dec.res === "25";
+    const resm25 = dec.res === "-25";
+    const tierA = dec.limit === "tier";
+    // ② 安保削减 25%：闸外秩序更难维持
+    if (resm25) qF *= 1.3;
 
     let P = P0, Pn = P0, Q = 0;
     let peakS = 0, peakT = 0, overSteps = 0, diverted = 0, peakP = 0;
@@ -38,31 +55,33 @@
 
     for (let t = 0; t < TIMES.length; t++) {
       const raining = t >= RAIN_T;
-      const draining = t >= 11;            // 深夜：即便能力不足，人群也会步行疏散
-      // —— 主线（玩家决策） ——
+      const draining = t >= 11;
       const arrF = raining ? limF : 1.0;
       const arr = Math.round(ARR[t] * arrF);
       const div = raining ? Math.round(ARR[t] - arr) : 0;
       diverted += div;
-      Q += Math.round(div * qF);           // 限流产生的场外候接
+      Q += Math.round(div * qF);
       let C = cap0;
       let beta = BETA[t];
       if (raining) {
-        // 降雨本身拖慢出园（物理）；应急措施自 eff 步起生效
-        C *= t >= eff ? rF : RAINF.C;
+        let rf = t >= eff ? rF0 : RAINF.C;
+        // ① 安保上浮 25%：力量已全投现场，加开通道的增益打折
+        if (dec.emerg === "B" && res25 && t >= eff) rf = 0.72;
+        C *= rf;
         beta *= t === RAIN_T ? 1.8 : (t <= RAIN_T + 2 ? 1.3 : 1.0);
         if (dec.emerg === "A" && t >= eff) {
-          beta *= 0.9;                       // 广播引导更从容
-          if (t >= 10) C *= 1.4;             // 地铁延时，深夜出园提速
+          beta *= 0.9;
+          // 分级限流＋地铁延时：协同增益（安保上浮时预备队被占，增益减弱）
+          const boost = (tierA ? 1.5 : 1.4) * (res25 ? 0.8 : 1.0);
+          if (t >= 10) C *= boost;
         }
       }
       let dep = Math.min(Math.round(P * beta), Math.round(C));
       if (draining) dep = Math.max(dep, Math.round(P * 0.22));
       dep = Math.min(dep, P);
       P = P + arr - dep;
-      Q = Math.max(0, Q - (draining ? Math.round(div * qF * 0.8) : 0));  // 深夜场外候接逐步消化
+      Q = Math.max(0, Q - (draining ? Math.round(div * qF * 0.8) : 0));
 
-      // —— 参照线（同一到达、标准资源、无降雨） ——
       let depN = Math.min(Math.round(Pn * BETA[t]), 6500);
       if (draining) depN = Math.max(depN, Math.round(Pn * 0.22));
       depN = Math.min(depN, Pn);
@@ -78,11 +97,17 @@
              diverted, peakP, endP: rows[rows.length - 1].P, endQ: rows[rows.length - 1].Q };
   }
 
+  // 预算合法性
+  function costOf(dec) {
+    return COST.data[dec.data] + COST.res[dec.res] + COST.limit[dec.limit] + COST.emerg[dec.emerg];
+  }
+  function affordable(dec) { return costOf(dec) <= BUDGET; }
+
   const GRADES = [
     { max: 2500, g: "S", t: "教科书式处置", cls: "good" },
-    { max: 9000, g: "A", t: "有力有效", cls: "ok" },
-    { max: 17000, g: "B", t: "总体可控", cls: "warn" },
-    { max: 28000, g: "C", t: "较为被动", cls: "bad" },
+    { max: 6000, g: "A", t: "有力有效", cls: "ok" },
+    { max: 13000, g: "B", t: "总体可控", cls: "warn" },
+    { max: 22000, g: "C", t: "较为被动", cls: "bad" },
     { max: Infinity, g: "D", t: "失灵重演", cls: "severe" },
   ];
   function grade(peak) {
@@ -91,7 +116,7 @@
 
   const HIST = { peakStranding: 30414, peakTime: "次日 00:05", note: "平台口径 · 真实结局" };
 
-  const api = { run, grade, TIMES, ARR, HIST };
+  const api = { run, grade, costOf, affordable, BUDGET, COST, TIMES, ARR, HIST };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   glob.JT_SIM = api;
 })(typeof window !== "undefined" ? window : globalThis);
