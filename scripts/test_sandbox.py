@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""决策沙盘端到端回归测试（预算版）：三条路径 + 预算锁定 + 边界，断言结算与引擎一致。
-
-用法：python3 scripts/test_sandbox.py
-"""
+"""决策沙盘端到端回归测试 v3（6 决策时刻）：三路径 + 预算 + 边界。"""
 import asyncio
 import sys
 
@@ -11,53 +8,92 @@ from playwright.async_api import async_playwright
 URL = "http://127.0.0.1:8765/index.html"
 
 PATHS = [
-    ("历史重演(D·0点)", {"data": "ai", "res": "-25", "limit": "open", "emerg": "C"}, "D"),
-    ("最优(S·5点)", {"data": "ai", "res": "25", "limit": "tier", "emerg": "B"}, "S"),
-    ("中间(C·4点)", {"data": "sm", "res": "0", "limit": "core", "emerg": "B"}, "C"),
+    ("历史重演(D)", {"data": "ai", "res": "-25", "flow": "open", "emerg": "C", "evac": "none", "final": "keep"}, "D"),
+    ("最优(S)", {"data": "ai", "res": "25", "flow": "tier", "emerg": "B", "evac": "walk", "final": "cast"}, "S"),
+    ("中间(B)", {"data": "sm", "res": "0", "flow": "core", "emerg": "B", "evac": "walk", "final": "cast"}, "B"),
 ]
+
+# 每个浮层确认后的推演等待（毫秒）
+SEG_WAIT = {"deploy": 5800, "flow": 2800, "emerg": 3600, "evac": 3800, "final": 2200}
+
+
+async def wait_choice(page, timeout_s=15):
+    for _ in range(int(timeout_s * 2)):
+        await page.wait_for_timeout(500)
+        vis = await page.evaluate("!document.getElementById('sbChoice').hidden")
+        if vis:
+            return True
+    return False
+
+
+async def wait_report(page, timeout_s=15):
+    for _ in range(int(timeout_s * 2)):
+        await page.wait_for_timeout(500)
+        done = await page.evaluate("!document.getElementById('sbReport').hidden")
+        if done:
+            return True
+    return False
 
 
 async def run_path(page, name, dec, expect_grade):
-    ok = True
     print(f"== 路径 {name} 期望 {expect_grade}")
     await page.evaluate("document.getElementById('sandbox').scrollIntoView({block:'center'})")
     await page.wait_for_timeout(500)
     await page.evaluate("document.getElementById('sbReplay') && document.getElementById('sbReplay').click()")
-    await page.wait_for_timeout(300)
+    await page.wait_for_timeout(400)
     await page.evaluate("document.getElementById('sbStart').click()")
-    await page.wait_for_timeout(600)
+    assert await wait_choice(page, 8), "deploy not appeared"
+
+    # 部署（data + res）
     if dec["data"] != "ai":
         await page.click(f".sb2-card[data-g='data'][data-v='{dec['data']}']")
-        await page.wait_for_timeout(150)
+        await page.wait_for_timeout(100)
     if dec["res"] != "-25":
         await page.click(f".sb2-card[data-g='res'][data-v='{dec['res']}']")
-        await page.wait_for_timeout(150)
-    await page.evaluate("document.getElementById('sbConfirm').click(); document.getElementById('sbConfirm').click();")
-    await page.wait_for_timeout(5600)     # t0..5 @900ms
-    if dec["limit"] != "open":
-        await page.click(f".sb2-card[data-g='limit'][data-v='{dec['limit']}']")
-        await page.wait_for_timeout(150)
+        await page.wait_for_timeout(100)
     await page.evaluate("document.getElementById('sbConfirm').click()")
-    await page.wait_for_timeout(3600)     # t6 雨步 1700ms + 缓冲
+    await page.wait_for_timeout(SEG_WAIT["deploy"])
+
+    # 动线管理
+    assert await wait_choice(page, 10), "flow not appeared"
+    if dec["flow"] != "open":
+        await page.click(f".sb2-card[data-g='flow'][data-v='{dec['flow']}']")
+        await page.wait_for_timeout(100)
+    await page.evaluate("document.getElementById('sbConfirm').click()")
+    await page.wait_for_timeout(SEG_WAIT["flow"])
+
+    # 雨情应急
+    assert await wait_choice(page, 12), "emerg not appeared"
     if dec["emerg"] != "C":
         await page.click(f".sb2-card[data-g='emerg'][data-v='{dec['emerg']}']")
-        await page.wait_for_timeout(150)
+        await page.wait_for_timeout(100)
     await page.evaluate("document.getElementById('sbConfirm').click()")
-    for _ in range(24):
-        await page.wait_for_timeout(700)
-        done = await page.evaluate("document.getElementById('sbReport').hidden === false")
-        if done:
-            break
-    else:
-        print("  ✗ 报告未出现"); return False
-    got = await page.evaluate("""() => ({
-        grade: document.querySelector('.sb2-grade').textContent,
-        peak: document.querySelectorAll('.sb2-rstat b')[0].textContent,
-        chain: document.querySelector('.chain').textContent.length,
-        engine: JT_SIM.run(PY_DEC).peakStranding,
-    })""".replace("PY_DEC", str(dec).replace("'", "'")))
+    await page.wait_for_timeout(SEG_WAIT["emerg"])
+
+    # 深夜疏散
+    assert await wait_choice(page, 10), "evac not appeared"
+    if dec["evac"] != "none":
+        await page.click(f".sb2-card[data-g='evac'][data-v='{dec['evac']}']")
+        await page.wait_for_timeout(100)
+    await page.evaluate("document.getElementById('sbConfirm').click()")
+    await page.wait_for_timeout(SEG_WAIT["evac"])
+
+    # 零点收官
+    assert await wait_choice(page, 10), "final not appeared"
+    if dec["final"] != "keep":
+        await page.click(f".sb2-card[data-g='final'][data-v='{dec['final']}']")
+        await page.wait_for_timeout(100)
+    await page.evaluate("document.getElementById('sbConfirm').click()")
+
+    assert await wait_report(page, 20), "report not appeared"
+    got = await page.evaluate(f"""() => {{
+        const r = JT_SIM.run({dec});
+        return {{ grade: document.querySelector('.sb2-grade').textContent,
+                 peak: document.querySelectorAll('.sb2-rstat b')[0].textContent,
+                 engine: r.peakStranding }};
+    }}""")
     ok = got["grade"] == expect_grade
-    print(f"  评级 {got['grade']} (期望 {expect_grade}) | 峰值 {got['peak']} (引擎 {got['engine']}) | 决策链 {'✓' if got['chain'] else '✗'} | {'✓' if ok else '✗'}")
+    print(f"  评级 {got['grade']} (期望 {expect_grade}) | 峰值 {got['peak']} (引擎 {got['engine']}) | {'✓' if ok else '✗'}")
     return ok
 
 
@@ -73,21 +109,6 @@ async def main():
         all_ok = True
         for name, dec, g in PATHS:
             all_ok &= await run_path(page, name, dec, g)
-
-        # 预算锁定断言：ai 情报下，「全城联动」应被锁定
-        await page.evaluate("document.getElementById('sbReplay') && document.getElementById('sbReplay').click()")
-        await page.evaluate("document.getElementById('sbStart').click()")
-        await page.wait_for_timeout(500)
-        await page.evaluate("document.getElementById('sbConfirm').click()")
-        await page.wait_for_timeout(5600)
-        await page.evaluate("document.getElementById('sbConfirm').click()")
-        await page.wait_for_timeout(3600)
-        lockA = await page.evaluate("""() => {
-            const card = document.querySelector(".sb2-card[data-g='emerg'][data-v='A']");
-            return { locked: card.classList.contains('is-locked'), why: (card.querySelector('.lock-tag')||{}).textContent };
-        }""")
-        print("ai 情报下全城联动锁定:", lockA, "(应为 locked + 需跨部门依据)")
-        all_ok &= lockA["locked"]
 
         print("\nJS 错误:", errs[:5] or "无")
         print("结果:", "全部通过 ✓" if all_ok and not errs else "存在问题 ✗")

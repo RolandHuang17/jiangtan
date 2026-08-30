@@ -341,7 +341,7 @@
     if (!SIM || !document.getElementById("sbChart")) return;
 
     const DATA_OPTS = [
-      { v: "ai", n: "仅 AI 历史预测", p: "历史模型预估 6.0 万人，与常年持平，平稳可控。", e: "代价：应急响应延迟 60 分钟", c: 0 },
+      { v: "ai", n: "仅 AI 历史预测", p: "历史模型预估 6.0 万人，与常年持平，平稳可控。", e: "代价：应急响应延迟 1 小时", c: 0 },
       { v: "sm", n: "＋ 社媒热度感知", p: "接入短视频热度：热度指数飙升，预估升至 9.0 万人。", e: "响应延迟 30 分钟", c: 1 },
       { v: "wx", n: "＋ 天气预警联动", p: "多源融合预估 10.5 万人，且已知 21 时前后有降雨。", e: "可提前部署 · 响应零延迟", c: 2 },
     ];
@@ -350,8 +350,9 @@
       { v: "0", n: "标准配置", p: "按重大节假日预案：全员在岗，应急通道预留。", c: 1 },
       { v: "25", n: "上浮 25%", p: "额外预备队待命，疏运力量加倍。多花的每一分都是冗余。", c: 2 },
     ];
-    const LIMIT_OPTS = [
+    const FLOW_OPTS = [
       { v: "open", n: "全部闸口开放", p: "保障抵达体验，不限流。夜间约 6.6 万人将全部涌入。", c: 0 },
+      { v: "loop", n: "单向循环动线", p: "进出口分离、单向循环：不减抵达，但通行能力提升 12%。", c: 1 },
       { v: "core", n: "核心闸口限流", p: "热点闸口分段放行，抵达约减 28%；闸外将出现候接队伍。", c: 1 },
       { v: "tier", n: "分级限流＋接驳", p: "三级限流＋接驳车疏散，抵达约减半，场外压力大部分被化解。", c: 2 },
     ];
@@ -360,31 +361,57 @@
       { v: "B", n: "加开应急通道", p: "启用备用出口与防滑设施，雨天出园能力显著恢复。", c: 1 },
       { v: "C", n: "维持现状", p: "不采取额外措施，按现有能力处置。", c: 0 },
     ];
+    const EVAC_OPTS = [
+      { v: "none", n: "自然消散", p: "不干预，让游客自行选择离园方式与时机。", c: 0 },
+      { v: "walk", n: "步行优先引导", p: "广播沿江步行疏散路线，志愿者沿线引导——不花大钱但见效。", c: 1 },
+      { v: "metro", n: "地铁临时加班", p: "协调地铁三、二七线延时停靠江滩站，大客流快速疏运。", c: 2 },
+    ];
+    const FINAL_OPTS = [
+      { v: "keep", n: "维持现状", p: "常规清场节奏，不追加措施。", c: 0 },
+      { v: "cast", n: "延时清场广播", p: "循环广播各出口实时状态，引导游客错峰离园。", c: 1 },
+      { v: "shuttle", n: "应急接驳专线", p: "调集接驳车在主要出口定点摆渡，深夜残余人流快速清运。", c: 2 },
+    ];
     const BASE_LOGS = {
       0: "🎬 18:00 交接班。在园 8,000 人，跨年夜勤务开始。",
       1: "人流开始向江滩汇聚，沿江大道人流密度上升。",
       2: "各闸口通行正常，主广场文艺演出区开始聚集。",
-      3: "音乐会开场，在园人数加速攀升。",
-      4: "客流持续涌入，核心闸口接近设计通行能力。",
-      5: "20:30 前沿观察哨：江汉门、兰陵门进园压力显著增大。",
-      6: "🌧 21:00 降雨开始，路面湿滑——出园意愿骤升，通行能力骤降。",
-      7: "⚠ 出现出园排队，江汉门、洞庭门方向压力最大。",
-      8: "广播寻人、儿童走失类警情增多。",
-      9: "🚨 滞留压力突破 1 万人。",
-      10: "🎇 临近午夜，灯光秀观演人流与离园人流叠加。",
-      11: "🚶 深夜，人群开始沿沿江大道步行疏散。",
-      12: "🎆 00:00 元旦零点，江面烟火升起，园内仍未清空。",
-      13: "🕛 00:30，推演结束。",
+      3: "客流加速攀升，武警巡逻队沿线疏导。",
+      4: "19:00 夜景灯光亮起，客流达到白日峰值的 1.8 倍。",
+      5: "多路观察哨报告：沿线三个主要出口排队超 100 米。",
+      6: "音乐会进入高潮，主广场人山人海。",
+      7: "20:00 无人机航拍：园内人流已达设计容量的 78%。",
+      8: "沿线入口仍在涌入，热力图持续变红。",
+      9: "社会车辆开始在沿江大道违停，挤占疏散车道。",
+      10: "对讲机通报：黄浦路方向出现游客滞留苗头。",
+      11: "20:45 多个出口接近饱和，建议启动预案。",
+      12: "🌧 21:00 降雨开始，路面湿滑——出园意愿骤升，通行能力骤降。",
+      13: "⚠ 各出口排队迅速拉长，出园速率跌至降雨前的三成。",
+      14: "母婴、老人等特殊群体开始聚集于服务点。",
+      15: "应急预案逐步展开，各出口持续满负荷通行。",
+      16: "22:00 对讲机：多个区域滞留压力仍在攀升。",
+      17: "广播寻人、儿童走失类警情继续增多。",
+      18: "22:30 指挥部大屏：滞留数字仍在增长。",
+      19: "人流开始缓慢向外扩散，但速度远低于涌入园内时。",
+      20: "🚶 沿江大道步行疏散人流绵延数百米。",
+      21: "23:00 各出口通行量开始回落，但仍高于雨天通行能力。",
+      22: "滞留压力达到峰值后开始缓慢回落。",
+      23: "23:30 园内人数开始明显下降。",
+      24: "🎆 00:00 元旦零点，江面烟火升起，园内仍有大量游客。",
+      25: "各部门持续满负荷运转，清场工作稳步推进。",
+      26: "00:30 园内人数降至峰值的四成以下。",
+      27: "🕛 01:00 推演结束。",
     };
     const DELAY_TXT = { ai: "60 分钟", sm: "30 分钟", wx: "0 分钟（已提前部署）" };
     const DATA_NAME = { ai: "仅 AI 历史预测", sm: "AI＋社媒热度", wx: "AI＋社媒＋天气预警" };
     const RES_NAME = { "-25": "削减 25%", "0": "标准配置", "25": "上浮 25%" };
-    const LIMIT_NAME = { open: "全部开放", core: "核心限流", tier: "分级限流＋接驳" };
+    const FLOW_NAME = { open: "全部开放", loop: "单向循环", core: "核心限流", tier: "分级限流＋接驳" };
     const EMERG_NAME = { A: "全城联动", B: "加开应急通道", C: "维持现状" };
+    const EVAC_NAME = { none: "自然消散", walk: "步行引导", metro: "地铁加班" };
+    const FINAL_NAME = { keep: "常规清场", cast: "延时广播", shuttle: "应急接驳" };
 
     const $ = id => document.getElementById(id);
     let chart = null, result = null, tShown = -1, timer = null;
-    let dec = { data: "ai", res: "-25", limit: "open", emerg: "C" };
+    let dec = { data: "ai", res: "-25", flow: "open", emerg: "C", evac: "none", final: "keep" };
     let pending = null, picks = {}, warned = false, phase = "idle";
     let sbOnScreen = false, confirmLock = false;
 
@@ -454,8 +481,9 @@
       if (cur) cur.style.left = (tShown < 0 ? 0 : Math.min(100, tShown / 13 * 100)) + "%";
       // 决策节点：已确认=done，进行中=now
       const nodes = document.querySelectorAll("#sbTrack .sb2-node");
-      let decided = { idle: -1, deploy: 0, run: tShown >= 0 && tShown < 6 ? 0 : 1, limit: 1, emerg: 2, report: 3 }[phase];
-      if (phase === "run" && result && tShown >= 6) decided = 2;
+      let decided = { idle: -1, deploy: 0, run: tShown >= 0 && tShown < 8 ? 0 : 1,
+                      flow: 1, emerg: 2, evac: 3, final: 4, report: 5 }[phase] ?? -1;
+      if (phase === "run" && result && tShown >= 12) decided = 2;
       nodes.forEach((n, i) => {
         n.classList.remove("done", "now");
         if (phase === "run") {
@@ -466,7 +494,7 @@
           if (i === decided && phase !== "report") n.classList.add("now");
         }
       });
-      if (phase === "report") nodes[3].classList.add("done");
+      if (phase === "report") nodes[5].classList.add("done");
     }
 
     function flashIf(el, text, alarm) {
@@ -483,42 +511,53 @@
       const wrap = $("sbChoice"), cards = $("sbCards"), budgetEl = $("sbBudget");
       let title = "", sub = "", groups = [];
       if (key === "deploy") {
-        title = "18:00 勤务部署"; sub = "协调点数只有 5 点——今晚把稀缺的跨部门协同花在刀刃上。";
+        title = "18:00 勤务部署"; sub = "协调点数只有 6 点——情报、力量、动线，今晚的第一轮取舍。";
         groups = [
           { name: "① 情报 — 你能看见什么", pick: "data", opts: DATA_OPTS, cur: dec.data },
           { name: "② 力量 — 你能调多少", pick: "res", opts: RES_OPTS, cur: dec.res },
         ];
-      } else if (key === "limit") {
-        title = "20:30 闸口限流决策"; sub = "前沿报告进园压力增大，而夜间高峰尚未到来。";
-        groups = [{ name: "③ 限流方案", pick: "limit", opts: LIMIT_OPTS, cur: dec.limit }];
+      } else if (key === "flow") {
+        title = "20:00 动线管理"; sub = "夜间高峰将至，出入口怎么管？此刻你已能看到 18 点以来的实际形势。";
+        groups = [{ name: "③ 动线与入口", pick: "flow", opts: FLOW_OPTS, cur: dec.flow }];
       } else if (key === "emerg") {
         title = "21:00 雨情应急";
-        sub = `降雨开始。基于「${DATA_NAME[dec.data]}」，你的应急措施将在 ${DELAY_TXT[dec.data]}后完全生效。`;
+        sub = `降雨开始。基于「${DATA_NAME[dec.data]}」，应急措施将在 ${DELAY_TXT[dec.data]}后完全生效。`;
         groups = [{ name: "④ 应急响应", pick: "emerg", opts: EMERG_OPTS, cur: dec.emerg }];
+      } else if (key === "evac") {
+        title = "22:30 深夜疏散"; sub = "滞留形势已经清晰：此刻选择用哪种方式把人送走。";
+        groups = [{ name: "⑤ 疏散方案", pick: "evac", opts: EVAC_OPTS, cur: dec.evac }];
+      } else if (key === "final") {
+        title = "00:00 零点收官"; sub = "烟火散场，园内仍有大量游客——最后一小时怎么清场？";
+        groups = [{ name: "⑥ 收官方案", pick: "final", opts: FINAL_OPTS, cur: dec.final }];
       }
       wrap.hidden = false;
 
-      const committed = key === "deploy" ? 0
-        : key === "limit" ? SIM.COST.data[dec.data] + SIM.COST.res[dec.res]
-        : SIM.COST.data[dec.data] + SIM.COST.res[dec.res] + SIM.COST.limit[dec.limit];
+      const committedCost = { deploy: 0,
+        flow: SIM.COST.data[dec.data] + SIM.COST.res[dec.res],
+        emerg: SIM.COST.data[dec.data] + SIM.COST.res[dec.res] + SIM.COST.flow[dec.flow],
+        evac: SIM.COST.data[dec.data] + SIM.COST.res[dec.res] + SIM.COST.flow[dec.flow] + SIM.COST.emerg[dec.emerg],
+        final: SIM.COST.data[dec.data] + SIM.COST.res[dec.res] + SIM.COST.flow[dec.flow] + SIM.COST.emerg[dec.emerg] + SIM.COST.evac[dec.evac],
+      }[key] || 0;
       groups.forEach(g => { picks[g.pick] = g.cur; });
 
       function render() {
-        const used = Object.keys(picks).reduce((s, k) => s + SIM.COST[k][picks[k]], 0) + committed;
+        const overlayCost = Object.keys(picks).reduce((s, k) => s + SIM.COST[k][picks[k]], 0);
+        const used = committedCost + overlayCost;
         const remain = SIM.BUDGET - used;
         budgetEl.innerHTML =
-          `<span>协调点数</span> ${"●".repeat(Math.max(0, remain))}${"○".repeat(Math.max(0, used))}` +
-          `<i>已用 ${used} / ${SIM.BUDGET}</i>`;
+          `<span>协调点数</span> ${"●".repeat(Math.max(0, remain))}${"○".repeat(Math.min(SIM.BUDGET, used))}` +
+          `<i>已用 ${used} / ${SIM.BUDGET} · 余 ${Math.max(0, remain)}</i>`;
         cards.innerHTML = `<div class="sb2-title" style="flex-basis:100%">${title}<small>${sub}</small></div>` +
           groups.map(g =>
             `<div class="sb2-gcap" style="flex-basis:100%">${g.name}</div>` +
             g.opts.map(o => {
               const on = o.v === picks[g.pick];
-              const otherUsed = used - SIM.COST[g.pick][picks[g.pick]] + o.c;
-              const locked = otherUsed > SIM.BUDGET || (g.pick === "emerg" && o.v === "A" && dec.data === "ai");
+              const otherOverlay = overlayCost - SIM.COST[g.pick][picks[g.pick]];
+              const total = committedCost + otherOverlay + o.c;
+              const locked = total > SIM.BUDGET || (g.pick === "emerg" && o.v === "A" && dec.data === "ai");
               const lockWhy = (g.pick === "emerg" && o.v === "A" && dec.data === "ai") ? "需跨部门依据" : "预算不足";
               return `<div class="sb2-card ${on ? "is-on" : ""} ${locked ? "is-locked" : ""}" data-g="${g.pick}" data-v="${o.v}">
-                <div class="sb2-card-head"><h6>${o.n}</h6><span class="ccost">${o.c ? "●".repeat(o.c) + " " + o.c + " 点" : "免费"}</span></div>
+                <div class="sb2-card-head"><h6>${o.n}</h6><span class="ccost">${o.c ? "●".repeat(o.c) + " " + o.c + "点" : "免费"}</span></div>
                 <span class="tag">${o.t || ""}</span>
                 <p>${o.p}</p><em>${o.e || ""}</em>
                 ${locked ? `<span class="lock-tag">${lockWhy}</span>` : ""}
@@ -531,30 +570,36 @@
           picks[c.dataset.g] = c.dataset.v;
           render();
         }));
-        $("sbConfirm").textContent = `确认决策 · 消耗 ${used - committed} 点`;
+        $("sbConfirm").textContent = `确认决策 · 本轮消耗 ${overlayCost} 点`;
       }
       render();
       updateHud();
     }
 
     $("sbConfirm").addEventListener("click", () => {
-      if (confirmLock || $("sbChoice").hidden || !pending) return;   // 防重入：浮层已收起时忽略
+      if (confirmLock || $("sbChoice").hidden || !pending) return;
       confirmLock = true;
       Object.assign(dec, picks);
-      result = SIM.run(dec);               // 每次决策确认后，引擎按完整决策重新运算
+      result = SIM.run(dec);
       $("sbChoice").hidden = true;
       if (pending === "deploy") {
         log(`📋 勤务部署确定：情报=<b>${DATA_NAME[dec.data]}</b> · 安保=<b>${RES_NAME[dec.res]}</b>`, "l-dec");
         if (dec.res === "-25") log("出于「AI 预报平稳」的信心，指挥部削减了 25% 的备用安保与配套设施。", "l-warn");
         if (dec.data === "wx") log("气象预警已接入：21 时前后有降雨，雨衣、防滑设施与预备队提前就位。", "l-good");
-        startRun(0, 5, "limit");
-      } else if (pending === "limit") {
-        log(`📋 20:30 决策：<b>${LIMIT_NAME[dec.limit]}</b>。`, "l-dec");
-        startRun(6, 6, "emerg");
+        startRun(0, 8, "flow");
+      } else if (pending === "flow") {
+        log(`📋 动线管理确定：<b>${FLOW_NAME[dec.flow]}</b>。`, "l-dec");
+        startRun(9, 12, "emerg");
       } else if (pending === "emerg") {
-        log(`📋 21:00 决策：应急响应=<b>${EMERG_NAME[dec.emerg]}</b>` +
-            (dec.emerg !== "C" ? `（基于「${DATA_NAME[dec.data]}」，${DELAY_TXT[dec.data]}后完全生效）` : "。"), "l-dec");
-        startRun(7, 13, "report");
+        log(`📋 雨情应急确定：<b>${EMERG_NAME[dec.emerg]}</b>` +
+            (dec.emerg !== "C" ? `（${DELAY_TXT[dec.data]}后完全生效）` : "。"), "l-dec");
+        startRun(13, 18, "evac");
+      } else if (pending === "evac") {
+        log(`📋 深夜疏散确定：<b>${EVAC_NAME[dec.evac]}</b>。`, "l-dec");
+        startRun(19, 24, "final");
+      } else if (pending === "final") {
+        log(`📋 零点收官确定：<b>${FINAL_NAME[dec.final]}</b>。`, "l-dec");
+        startRun(25, 27, "report");
       }
       setTimeout(() => { confirmLock = false; }, 300);
     });
@@ -563,9 +608,9 @@
       phase = "run";
       tShown = from - 1;
       $("sbLive").hidden = false;
-      const BASE_MS = 900;
+      const BASE_MS = 520;
       const tick = () => {
-        if (!sbOnScreen) { timer = setTimeout(tick, 300); return; }   // 沙盘离屏时等待，回屏继续
+        if (!sbOnScreen) { timer = setTimeout(tick, 300); return; }
         tShown++;
         const prev = tShown > 0 ? result.rows[tShown - 1] : null;
         const r = result.rows[tShown];
@@ -580,10 +625,10 @@
         updateHud(prev);
         const cls = tShown === 6 ? "l-rain" : (r.S > 12000 ? "l-warn" : "");
         log(BASE_LOGS[tShown], cls);
-        if (tShown === 6 && dec.emerg !== "C") {
-          log(`预案将自 <b>${SIM.TIMES[6 + ({ ai: 2, sm: 1, wx: 0 })[dec.data]]}</b> 起完全生效（响应延迟取决于数据源）。`);
+        if (tShown === 12 && dec.emerg !== "C") {
+          log(`预案将自 <b>${SIM.TIMES[12 + ({ ai: 4, sm: 2, wx: 0 })[dec.data]]}</b> 起完全生效（响应延迟取决于数据源）。`);
         }
-        if (tShown >= 6 && !warned && r.S > 8000) {
+        if (tShown >= 12 && !warned && r.S > 8000) {
           warned = true;
           log(`🚨 滞留压力突破 1 万人，各主要出口持续满负荷。`, "l-warn");
         }
@@ -601,8 +646,11 @@
 
     function next(np) {
       phase = np;
-      if (np === "limit") showChoice("limit");
+      if (np === "deploy") showChoice("deploy");
+      else if (np === "flow") showChoice("flow");
       else if (np === "emerg") showChoice("emerg");
+      else if (np === "evac") showChoice("evac");
+      else if (np === "final") showChoice("final");
       else if (np === "report") showReport();
     }
 
@@ -641,17 +689,23 @@
       else reasons.push("天气预警让你提前落子，响应零延迟");
       if (dec.res === "-25") reasons.push("被削减的 25% 安保，让雨夜的出园能力跌到临界之下");
       else if (dec.res === "25") reasons.push("上浮的 25% 安保提供了宝贵冗余");
-      if (dec.limit === "open") reasons.push("不限流让 6.6 万人夜间抵达全部涌入");
-      else if (dec.limit === "tier") reasons.push(`分级限流＋接驳化解了大量场外压力（分流 ${fmt(result.diverted)} 人）`);
-      else reasons.push(`核心闸口限流分流 ${fmt(result.diverted)} 人，但闸外候接仍构成压力`);
+      if (dec.flow === "open") reasons.push("不限流让 6.6 万人夜间抵达全部涌入");
+      else if (dec.flow === "tier") reasons.push(`分级限流＋接驳化解了大量场外压力（分流 ${fmt(result.diverted)} 人）`);
+      else if (dec.flow === "core") reasons.push(`核心闸口限流分流 ${fmt(result.diverted)} 人，但闸外候接仍构成压力`);
+      else reasons.push("单向循环动线让通行更顺畅");
       if (dec.emerg === "C") reasons.push("雨情发生后维持现状，错失了最后的缓冲窗口");
       else reasons.push(`「${EMERG_NAME[dec.emerg]}」在深夜明显改善了出园速度`);
+      if (dec.evac === "none") reasons.push("深夜未主动组织疏散，清场效率偏低");
+      else reasons.push(`「${EVAC_NAME[dec.evac]}」加速了深夜疏散`);
+      if (dec.final === "shuttle") reasons.push("应急接驳专线显著加快了最后一小时的清场");
+      else if (dec.final === "cast") reasons.push("延时清场广播让游客离园更有序");
       const rep = $("sbReport");
       rep.hidden = false;
       const scale = 35000;
       const chainHtml = `<div class="chain">
         <span>情报 <b>${DATA_NAME[dec.data]}</b></span><span>安保 <b>${RES_NAME[dec.res]}</b></span>
-        <span>限流 <b>${LIMIT_NAME[dec.limit]}</b></span><span>应急 <b>${EMERG_NAME[dec.emerg]}</b></span>
+        <span>动线 <b>${FLOW_NAME[dec.flow]}</b></span><span>应急 <b>${EMERG_NAME[dec.emerg]}</b></span>
+        <span>疏散 <b>${EVAC_NAME[dec.evac]}</b></span><span>收官 <b>${FINAL_NAME[dec.final]}</b></span>
         <span>协调消耗 <b>${SIM.costOf(dec)}/${SIM.BUDGET} 点</b></span></div>`;
       rep.innerHTML = `
         <div class="sb2-rhead">
@@ -673,7 +727,7 @@
         <div class="sb2-review"><b>复盘：</b>${reasons.join("；")}。滞留的根源从来不是单一决策——是<b>数据、资源、限流、应急</b>四道防线共同决定的结果。</div>
         <div class="again"><button id="sbReplay" class="btn-run">↻ 换一种打法，重新推演</button></div>`;
       const records = loadRecords();
-      saveRecord({ g: g.g, peak: result.peakStranding, dec: `${DATA_NAME[dec.data]}·${RES_NAME[dec.res]}·${LIMIT_NAME[dec.limit]}·${EMERG_NAME[dec.emerg]}`, t: Date.now() });
+      saveRecord({ g: g.g, peak: result.peakStranding, dec: `${DATA_NAME[dec.data]}·${RES_NAME[dec.res]}·${FLOW_NAME[dec.flow]}·${EMERG_NAME[dec.emerg]}·${EVAC_NAME[dec.evac]}·${FINAL_NAME[dec.final]}`, t: Date.now() });
       const best = records.concat([{ g: g.g, peak: result.peakStranding }])
         .reduce((a, b) => GRADE_ORD[b.g] < GRADE_ORD[a.g] || (GRADE_ORD[b.g] === GRADE_ORD[a.g] && b.peak < a.peak) ? b : a);
       rep.innerHTML = rep.innerHTML.replace('<div class="sb2-cmp">',
@@ -684,7 +738,7 @@
         rep.querySelectorAll(".sb2-cmp-bar i").forEach(i => { i.style.width = i.dataset.w + "%"; });
       }));
       // 历史重演虚线
-      const histRows = SIM.run({ data: "ai", res: "-25", limit: "open", emerg: "C" }).rows;
+      const histRows = SIM.run({ data: "ai", res: "-25", flow: "open", emerg: "C", evac: "none", final: "keep" }).rows;
       chart.setOption({ series: [{}, {}, {}, {}, {}, { data: histRows.map(x => x.S) }] });
       $("sbReplay").addEventListener("click", reset);
       log("🕛 复盘结算完成。历史正在等待你的下一次选择。", "l-good");
@@ -693,7 +747,7 @@
     function reset() {
       if (timer) { clearTimeout(timer); timer = null; }
       $("sbLive").hidden = true;
-      dec = { data: "ai", res: "-25", limit: "open", emerg: "C" };
+      dec = { data: "ai", res: "-25", flow: "open", emerg: "C", evac: "none", final: "keep" };
       result = null; tShown = -1; warned = false; phase = "idle";
       $("sbReport").hidden = true;
       $("sbLive").hidden = true;
