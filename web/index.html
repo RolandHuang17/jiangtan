@@ -258,6 +258,16 @@
       <p class="caption">芦苇荡期 61 个连续监测日（10.21–12.20）逐日进客流。红色实心点为周六日，虚线为普通日均值 3.87 万。峰值日 11.1（周六）达 161,448 人，是普通日均值的 4.2 倍。</p>
     </div>
 
+    <div class="panel panel--dark reveal">
+      <div class="race-head">
+        <span class="race-title">61 天 · 出入口排名竞赛</span>
+        <span class="race-date" id="raceDate">11.01</span>
+        <button class="race-btn" id="raceToggle">❚❚ 暂停</button>
+      </div>
+      <div class="chart chart--race" id="gateRace"></div>
+      <p class="caption">芦苇荡期每日进客流 Top10 出入口的排名更迭——平时默默无闻的<b>永清门</b>（距芦苇荡最近）如何一路反超登顶。红条 = 永清门。</p>
+    </div>
+
     <div class="duo">
       <div class="panel panel--dark reveal">
         <div class="chart" id="gateSlope"></div>
@@ -286,6 +296,33 @@
       <div class="diagcard reveal"><b class="diagtag">组织之隔</b><h4>权责分割</h4><p>公安、城运、交通、文旅、安保环卫多主体并存，数据壁垒与系统权责分割制约跨部门联动。</p></div>
       <div class="diagcard reveal"><b class="diagtag">制度之缺</b><h4>兜底不足</h4><p>应急资源按「最优预测」配置，缺乏冗余设计与分级响应的制度安排，一旦预测失真便无险可守。</p></div>
     </div>
+  </div>
+</section>
+
+<!-- ============ S 预测与现实的裂缝 ============ -->
+<section id="gap" class="sec sec--dark">
+  <div class="wrap">
+    <p class="kicker kicker--dark reveal">失灵 · 复盘</p>
+    <h2 class="reveal">系统相信的数字，<em> vs </em>真实发生的人口</h2>
+    <p class="lead reveal">两次失灵的共同底色：模型给出的预测看起来笃定可信，现实却在它的视野之外。<b>裂缝不在数据的大小，而在数据的有无。</b></p>
+
+    <div class="panel panel--dark reveal">
+      <div class="chart" id="gapChart"></div>
+      <p class="caption">预测口径：跨年夜为案例叙事中 AI 历史模型给出的预估；芦苇荡按论文「低估近 3 倍」示意折算。实际口径：江滩办客流监测报表真实数据。</p>
+    </div>
+
+    <div class="grid2 reveal">
+      <div class="bignum-card">
+        <span class="bignum" data-count="1.79" data-decimals="2" data-suffix="倍">0</span>
+        <p>跨年夜 · 实际客流是 AI 预测的倍数<br><small style="color:#7d90a5">预测 6.0 万 → 实际 10.7 万</small></p>
+      </div>
+      <div class="bignum-card">
+        <span class="bignum" data-count="2.9" data-decimals="1" data-suffix="倍">0</span>
+        <p>芦苇荡 · 真实客流被系统低估的倍数<br><small style="color:#7d90a5">短视频热度不在数据源里</small></p>
+      </div>
+    </div>
+
+    <blockquote class="callout callout--dark reveal">预测与现实的裂缝，从来不是算法精度的问题——是<b>有什么变量被排除在了系统的世界之外</b>。</blockquote>
   </div>
 </section>
 

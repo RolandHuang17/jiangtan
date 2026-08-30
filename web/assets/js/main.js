@@ -742,6 +742,8 @@
       ["yearScatter", buildYearScatter],
       ["monthBar", buildMonthBar],
       ["gateHeat", buildGateHeat],
+      ["gapChart", buildGapChart],
+      ["gateRace", buildGateRace],
       ["nyeCompare", buildNyeCompare],
       ["reedsLine", buildReedsLine],
       ["gateSlope", buildGateSlope],
@@ -780,7 +782,7 @@
     let curVals = {}, playing = false, timer = null, speed = 1, userTouched = false;
     let panelChart = null, tipEl = null;
     let labelMks = null, poiMks = [], flowCtx = null, flowPath = null, particles = [], fxStarted = false;
-    let bldOp = 0;
+    let bldOp = 0, t0fx = 0;
     const SPEEDS = [[1, 700], [2, 340], [4, 150]];
     const FLY = {
       crossyear: { gate: "江汉门", zoom: 14.2 },
@@ -994,7 +996,7 @@
         map && map.flyTo({ center: [114.3055, 30.6055], zoom: 12.35, pitch: 0, duration: 1200 });
         return;
       }
-      // 事件态：飞向热点方向但保留全园视野（流动模拟需要看到完整路径）
+      // 事件态：电影运镜——先拉远+环绕，再滑向热点上空（保留全园视野）
       const CENTERS = {
         crossyear: [114.2990, 30.5920],
         reeds: [114.3090, 30.6090],
@@ -1002,7 +1004,15 @@
         dj26: [114.3040, 30.5980],
       };
       const c = CENTERS[ev];
-      if (c) map.flyTo({ center: c, zoom: 13.4, pitch: 0, duration: 1400, essential: true });
+      if (!c) return;
+      if (!Motion.reduced) {
+        map.easeTo({ zoom: Math.max(11.2, map.getZoom() - 1.2), pitch: 38,
+                     bearing: map.getBearing() + 28, duration: 950 });
+        setTimeout(() => map.flyTo({ center: c, zoom: 13.2, pitch: 0, bearing: 0,
+                                     duration: 1500, essential: true }), 980);
+      } else {
+        map.flyTo({ center: c, zoom: 13.2, pitch: 0, duration: 1400, essential: true });
+      }
     }
 
     function chipTo(ev) {
@@ -1167,6 +1177,7 @@
         const p0 = a.path[seg], p1 = a.path[seg + 1];
         const x = p0[0] + (p1[0] - p0[0]) * f, y = p0[1] + (p1[1] - p0[1]) * f;
         const pt = map.project([x, y]);
+        a._p = { x: pt.x, y: pt.y };
         if (pt.x < -20 || pt.x > W + 20 || pt.y < -20 || pt.y > H + 20) continue;
         // 拖尾
         const q0 = a.path[Math.max(0, seg - 1)], q1 = a.path[Math.max(1, seg)];
@@ -1183,11 +1194,74 @@
       ctx.globalCompositeOperation = "source-over";
     }
 
+    /* ---- 地图雨天氛围（跨年夜：叙事中的降雨） ---- */
+    let rainDrops = [];
+    function drawRain(W, H, dtSec) {
+      if (!rainDrops.length) {
+        rainDrops = Array.from({ length: 90 }, () => ({
+          x: Math.random(), y: Math.random(),
+          v: 0.55 + Math.random() * 0.5,
+          l: 12 + Math.random() * 16,
+          a: 0.10 + Math.random() * 0.18,
+        }));
+      }
+      const ctx = flowCtx;
+      ctx.lineCap = "round";
+      for (const d of rainDrops) {
+        d.y += d.v * dtSec * 1.4;
+        if (d.y > 1.05) { d.y = -0.05; d.x = Math.random(); }
+        const x = d.x * W, y = d.y * H;
+        const x2 = x - d.l * 0.18, y2 = y - d.l;
+        ctx.strokeStyle = `rgba(150,190,230,${d.a})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x2, y2); ctx.lineTo(x, y); ctx.stroke();
+      }
+    }
+
+    /* ---- 人流密度辉光 ---- */
+    const glowGrid = { w: 48, h: 28, cells: null };
+    function drawGlow(W, H, dtSec) {
+      const g = glowGrid;
+      if (!g.cells) g.cells = new Float32Array(g.w * g.h);
+      const ctx = flowCtx;
+      const st = states[curIdx];
+      const active = flow.on && st && st.group !== "baseline" && st.group !== "synth";
+      // 沉淀：代理所在格 +1
+      for (const a of flow.agents) {
+        if (a._p) {
+          const gx = Math.min(g.w - 1, Math.max(0, Math.floor(a._p.x / W * g.w)));
+          const gy = Math.min(g.h - 1, Math.max(0, Math.floor(a._p.y / H * g.h)));
+          g.cells[gy * g.w + gx] = Math.min(8, g.cells[gy * g.w + gx] + 0.5);
+        }
+      }
+      // 衰减 + 渲染
+      const cw = W / g.w, chh = H / g.h;
+      ctx.globalCompositeOperation = "lighter";
+      for (let gy = 0; gy < g.h; gy++) {
+        for (let gx = 0; gx < g.w; gx++) {
+          const idx = gy * g.w + gx;
+          g.cells[idx] *= Math.pow(0.9, dtSec * 30);
+          const heat = g.cells[idx];
+          if (heat < 1.1) continue;
+          const inten = Math.min(1, heat / 6);
+          const cx = gx * cw + cw / 2, cy = gy * chh + chh / 2;
+          const rad = cw * 2.2;
+          const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, rad);
+          grad.addColorStop(0, `rgba(120,210,255,${0.16 * inten})`);
+          grad.addColorStop(1, "rgba(120,210,255,0)");
+          ctx.fillStyle = grad;
+          ctx.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+        }
+      }
+      ctx.globalCompositeOperation = "source-over";
+    }
+
     /* ---- 呼吸光晕 + 热点涟漪 + 粒子（可见性门控 + 30fps 限频，滚动零干扰） ---- */
     let mapOnScreen = false, fxRunning = false, lastFx = 0;
     function startFxLoop() {
       if (fxStarted) return;
       fxStarted = true;
+      t0fx = performance.now();
       const shell = document.getElementById("mapShell");
       new IntersectionObserver(entries => {
         entries.forEach(e => {
@@ -1203,8 +1277,9 @@
     function fxTick(t) {
       if (!mapOnScreen) { fxRunning = false; return; }
       if (t - lastFx >= 33) {           // ~30fps 足够，减半主线程与 GPU 占用
+        const dtSec = Math.min(0.2, (t - lastFx) / 1000);
         lastFx = t;
-        const s = t / 1000;
+        const s = (t - t0fx) / 1000;
         try {
           map.setPaintProperty("park-glow", "line-opacity", 0.11 + 0.11 * (0.5 + 0.5 * Math.sin(s * 1.3)));
           const p1 = 0.5 + 0.5 * Math.sin(s * 2.1);
@@ -1220,6 +1295,16 @@
         } catch (e) { /* 图层未就绪 */ }
         drawParticles();
         drawFlow();
+        // 雨天氛围（跨年夜：叙事中的降雨）+ 密度辉光
+        const raining = states[curIdx] && states[curIdx].group === "crossyear";
+        const shell = document.getElementById("mapShell");
+        if (shell) shell.classList.toggle("map-rain", !!raining);
+        const cv = document.getElementById("mapFlow");
+        if (flowCtx && cv) {
+          const W = cv.clientWidth, H = cv.clientHeight;
+          if (raining) drawRain(W, H, dtSec);
+          drawGlow(W, H, dtSec);
+        }
       }
       requestAnimationFrame(fxTick);
     }
@@ -1380,6 +1465,7 @@
         addLabels();
         initFlow();
         flow.routes = (window.JT_GEO && window.JT_GEO.routes) || {};
+        initRace();
         const ftBtn = document.getElementById("flowToggle");
         if (ftBtn) ftBtn.addEventListener("click", function () {
           flow.on = !flow.on;
@@ -1486,8 +1572,11 @@
       };
       map.on("zoom", applyZoom);
       applyZoom();
-      // 地标
-      (G.landmarks.features || []).slice(0, 6).forEach(f => {
+      // 地标（去重：同名取首个）
+      const seenLm = new Set();
+      (G.landmarks.features || []).forEach(f => {
+        if (seenLm.has(f.properties.name) || seenLm.size >= 6) return;
+        seenLm.add(f.properties.name);
         const el = document.createElement("div");
         el.className = "gate-label";
         el.style.cssText = "color:rgba(201,162,107,.9);font-size:10px;";
@@ -1495,9 +1584,10 @@
         new maplibregl.Marker({ element: el, anchor: "top", offset: [0, 4] })
           .setLngLat(f.geometry.coordinates).addTo(map);
       });
-      // 兴趣点（地铁站/博物馆等，放大后显示）
+      // 兴趣点（地铁站/博物馆等，放大后显示；跳过已标注地标）
       poiMks = [];
       (G.pois.features || []).forEach(f => {
+        if (seenLm.has(f.properties.name)) return;
         const el = document.createElement("div");
         el.className = "poi-label" + (f.properties.kind === "metro" ? " metro" : "");
         el.innerHTML = `<i></i>${f.properties.name}`;
@@ -1610,6 +1700,103 @@
         buildGateHeat();
       }));
     }
+  }
+
+  /* ================= 预测与现实的裂缝 ================= */
+  function buildGapChart() {
+    const c = mkChart("gapChart"); if (!c) return;
+    const cats = ["跨年夜 2024.12.31", "芦苇荡峰值 2025.11.01"];
+    const pred = [60000, 56000];     // 预测/预估（叙事口径示意）
+    const real = [107286, 161448];   // 实际（江滩办报表）
+    c.setOption({
+      textStyle: { fontFamily: FONT },
+      grid: { left: 66, right: 90, top: 46, bottom: 30 },
+      legend: { top: 0, left: 0, textStyle: { color: "#8ba0b5", fontSize: 12 }, itemWidth: 12, itemHeight: 9 },
+      tooltip: { trigger: "axis", axisPointer: { type: "shadow" }, valueFormatter: v => fmt(v) + " 人" },
+      xAxis: Object.assign(axisDark(), { type: "value", max: 175000,
+        axisLabel: { color: "#7d90a5", formatter: v => (v / 10000) + "万" } }),
+      yAxis: Object.assign(axisDark(), { type: "category", data: cats,
+        axisLabel: { color: "#9fb0c0", fontSize: 12.5 }, splitLine: { show: false } }),
+      series: [
+        { name: "系统预测", type: "bar", data: pred, barWidth: 18,
+          itemStyle: { color: "rgba(143,167,186,.55)", borderRadius: [0, 6, 6, 0] },
+          label: { show: true, position: "right", color: "#8ba0b5", fontSize: 11.5, formatter: p => fmt(p.value) + " 人" } },
+        { name: "真实客流", type: "bar", data: real, barWidth: 18,
+          itemStyle: { color: "#ff6b6b", borderRadius: [0, 6, 6, 0] },
+          label: { show: true, position: "right", color: "#ff8a80", fontSize: 11.5, fontWeight: 700, formatter: p => fmt(p.value) + " 人" } },
+      ],
+    });
+    // ×倍率：按各柱实际像素高度对齐（convertToPixel）
+    requestAnimationFrame(() => {
+      try {
+        const els = cats.map((_, i) => {
+          const y = c.convertToPixel({ yAxisIndex: 0 }, i);
+          return { type: "text", right: 24, top: y - 13,
+            style: { text: "×" + (real[i] / pred[i]).toFixed(1), fill: "#ff6b6b",
+                     fontSize: 20, fontWeight: 700 } };
+        });
+        c.setOption({ graphic: els });
+      } catch (e) {}
+    });
+  }
+
+  /* ================= 芦苇荡门排名竞赛 ================= */
+  const race = { chart: null, day: 0, timer: null, playing: false };
+  const RACE_REEDS = D.daily.filter(r => r.group === "reeds");  // 61 天
+
+  function buildGateRace() {
+    const el = document.getElementById("gateRace");
+    if (!el || race.chart) return;
+    race.chart = echarts.init(el);
+    charts.push(race.chart);
+    raceSetDay(0);
+    if (!race.timer) {
+      race.timer = setInterval(() => {
+        if (!race.playing || !race.chart) return;
+        race.day = (race.day + 1) % RACE_REEDS.length;
+        raceSetDay(race.day);
+        if (race.day === RACE_REEDS.length - 1) race.playing = false;
+      }, 620);
+    }
+  }
+
+  function raceSetDay(i) {
+    const r = RACE_REEDS[i];
+    if (!r) return;
+    const rows = r.gates.map(g => ({ name: g.name, in: g.in }))
+      .sort((a, b) => b.in - a.in).slice(0, 10).reverse();   // 反转使第一名在顶部
+    const badge = document.getElementById("raceDate");
+    if (badge) badge.textContent = "11." + String(parseInt(r.date.slice(8), 10)).padStart(2, "0");
+    if (!race.chart) return;
+    const axisMax = Math.ceil(rows[0].in * 1.18 / 500) * 500;   // 动态量程：每天条形都清晰
+    race.chart.setOption({
+      textStyle: { fontFamily: FONT },
+      grid: { left: 86, right: 70, top: 10, bottom: 8 },
+      tooltip: { show: false },
+      xAxis: { type: "value", max: axisMax, axisLabel: { show: false }, splitLine: { show: false }, axisLine: { show: false } },
+      yAxis: { type: "category", data: rows.map(x => x.name),
+        axisLabel: { color: "#c8d4de", fontSize: 12, fontFamily: FONT },
+        axisTick: { show: false }, axisLine: { show: false } },
+      series: [{
+        type: "bar", data: rows.map(x => ({
+          value: x.in,
+          itemStyle: { color: x.name === "永清门" ? "#ff6b6b" : "rgba(83,200,232,.8)", borderRadius: [0, 5, 5, 0] },
+        })),
+        barWidth: "62%",
+        label: { show: true, position: "right", color: "#9fb0c0", fontSize: 10.5, formatter: p => fmt(p.value) },
+        universalTransition: true,
+        animationDurationUpdate: 420, animationEasingUpdate: "cubicOut",
+      }],
+    });
+  }
+
+  function initRace() {
+    const btn = document.getElementById("raceToggle");
+    if (!btn) return;
+    btn.addEventListener("click", () => {
+      race.playing = !race.playing;
+      btn.textContent = race.playing ? "❚❚ 暂停" : "▶ 播放竞赛";
+    });
   }
 
   /* ================= 全站动效（Lenis + GSAP） ================= */

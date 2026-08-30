@@ -215,6 +215,28 @@ img { max-width: 100%; display: block; }
   margin: 10px 0 6px; letter-spacing: 1px;
 }
 .chart--heat { height: 470px; }
+.chart--race { height: 400px; }
+.race-head { display: flex; align-items: center; gap: 14px; margin-bottom: 4px; }
+.race-title { color: #9fb0c0; font-size: 12px; letter-spacing: 2px; }
+.race-date {
+  font-family: var(--serif); color: var(--cyan); font-size: 19px; font-weight: 700;
+}
+.race-btn {
+  margin-left: auto; cursor: pointer; font-family: var(--sans); font-size: 12px; font-weight: 600;
+  color: #04141f; background: var(--cyan); border: 0; border-radius: 999px; padding: 5px 14px;
+}
+.race-btn:hover { filter: brightness(1.1); }
+/* 地图雨天氛围 */
+#mapShell.map-rain #map { filter: saturate(.72) brightness(.86) hue-rotate(8deg); }
+#mapShell.map-rain::after {
+  background: radial-gradient(120% 90% at 50% 42%, rgba(46,80,120,.10) 40%, rgba(8,16,30,.62) 100%);
+}
+.map-rain-tint {
+  position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  background: linear-gradient(180deg, rgba(46,84,128,.10), rgba(20,44,70,.16));
+  opacity: 0; transition: opacity 1.2s ease;
+}
+#mapShell.map-rain .map-rain-tint { opacity: 1; }
 .heat-toggle { display: inline-flex; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .heat-toggle button {
   font-family: var(--sans); cursor: pointer; font-size: 12.5px; padding: 5px 18px;
