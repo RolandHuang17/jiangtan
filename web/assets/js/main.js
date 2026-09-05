@@ -2022,8 +2022,6 @@
     }
 
     function init() {
-      heroTitle();
-      if (!reduced) heroTide();
       setupLenis();
       setupScenes();
     }
@@ -2087,9 +2085,192 @@
     }
   }
 
+  /* ================= Hero 电影化开场 ================= */
+  function heroCinematic() {
+    const hero = document.getElementById("hero");
+    if (!hero) return;
+    // 去掉 reveal 系统对 hero 子元素的遮挡（由电影时间轴控制出现）
+    hero.querySelectorAll(".reveal").forEach(el => { el.classList.add("in"); el.style.opacity = "0"; });
+    // 钟面动画
+    const clockH = document.getElementById("clockH");
+    const clockM = document.getElementById("clockM");
+    // 星空
+    const starCv = document.getElementById("heroStars");
+    const starCtx = starCv.getContext("2d");
+    let stars = [];
+    function resizeStars() {
+      starCv.width = starCv.clientWidth; starCv.height = starCv.clientHeight;
+      stars = Array.from({ length: 120 }, () => ({
+        x: Math.random(), y: Math.random() * 0.7,
+        r: 0.3 + Math.random() * 1.2, a: 0.15 + Math.random() * 0.5,
+        tw: Math.random() * 6.28,
+      }));
+    }
+    resizeStars(); addEventListener("resize", resizeStars);
+    (function drawStars(t) {
+      if (!document.body.contains(starCv)) return;
+      starCtx.clearRect(0, 0, starCv.width, starCv.height);
+      for (const s of stars) {
+        const a = s.a * (0.5 + 0.5 * Math.sin(t / 1000 + s.tw));
+        starCtx.fillStyle = `rgba(180,220,255,${a})`;
+        starCtx.beginPath(); starCtx.arc(s.x * starCv.width, s.y * starCv.height, s.r, 0, 6.283); starCtx.fill();
+      }
+      requestAnimationFrame(drawStars);
+    })(0);
+    // 钟楼淡入
+    setTimeout(() => { document.getElementById("heroBuilding").style.opacity = "1"; }, 500);
+    setTimeout(() => { document.querySelector(".hero-crowd").style.opacity = "1"; }, 1200);
+    // 钟面走针：11:55 → 12:00
+    let clockT = 0;
+    const clockDur = 6000; // 6 秒走到 12 点
+    (function tickClock() {
+      clockT += 50;
+      const p = Math.min(1, clockT / clockDur);
+      // 分针从 11:55 位置转到 12:00
+      const minuteAngle = -30 + p * 30;   // -30° → 0°（指向12）
+      const hourAngle = -15 + p * 15;     // 时针微移
+      const mRad = minuteAngle * Math.PI / 180;
+      const hRad = hourAngle * Math.PI / 180;
+      clockM.setAttribute("x2", 100 + 14 * Math.sin(mRad));
+      clockM.setAttribute("y2", 95 - 14 * Math.cos(mRad));
+      clockH.setAttribute("x2", 100 + 12 * Math.sin(hRad));
+      clockH.setAttribute("y2", 95 - 12 * Math.cos(hRad));
+      if (p < 1) requestAnimationFrame(tickClock);
+    })();
+    // 12 点触发：钟面脉冲 + 标题浮现
+    setTimeout(() => {
+      const face = document.getElementById("clockFace");
+      if (face) { face.setAttribute("stroke", "rgba(255,193,7,.8)"); face.setAttribute("stroke-width", "2.5"); }
+      // 标题逐字出现
+      const title = document.getElementById("heroTitle");
+      if (title) {
+        const text = title.textContent;
+        title.textContent = "";
+        [...text].forEach((c, i) => {
+          const s = document.createElement("span");
+          s.className = "ch" + (c === "，" ? " comma" : "");
+          s.textContent = c;
+          s.style.animationDelay = (i * 0.09) + "s";
+          title.appendChild(s);
+        });
+        title.style.opacity = "1";
+        requestAnimationFrame(() => title.classList.add("ready"));
+      }
+      // 其他 hero 元素淡入
+      ["heroKick", "heroSub2", "heroMeta", "heroNote", "heroCue"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) { el.style.opacity = "1"; el.style.transition = "opacity 1.5s ease"; }
+      });
+      const skip = document.getElementById("heroSkip");
+      if (skip) { skip.style.opacity = "1"; skip.style.transition = "opacity .5s"; }
+      const label = document.getElementById("sceneLabel");
+      if (label) { label.style.opacity = "1"; }
+    }, 7000);
+    // 烟花 + 气球（9s 起）
+    setTimeout(() => {
+      const cv = document.getElementById("heroFx");
+      if (!cv) return;
+      const ctx = cv.getContext("2d");
+      function resize() { cv.width = cv.clientWidth; cv.height = cv.clientHeight; }
+      resize(); addEventListener("resize", resize);
+      const W = cv.clientWidth, H = cv.clientHeight;
+      // 烟花粒子
+      let fireworks = [];
+      function launchFirework(x, y, color) {
+        for (let i = 0; i < 80; i++) {
+          const angle = Math.random() * 6.283;
+          const speed = 1.5 + Math.random() * 3.5;
+          fireworks.push({
+            x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed,
+            life: 1, decay: 0.012 + Math.random() * 0.012, color,
+          });
+        }
+      }
+      // 初始 3 波
+      setTimeout(() => launchFirework(W * 0.3, H * 0.2, [255, 193, 7]), 500);
+      setTimeout(() => launchFirework(W * 0.55, H * 0.15, [0, 229, 255]), 1200);
+      setTimeout(() => launchFirework(W * 0.42, H * 0.25, [255, 100, 150]), 2000);
+      // 气球
+      const balloons = Array.from({ length: 7 }, (_, i) => ({
+        x: W * (0.2 + Math.random() * 0.55), y: H * 0.85,
+        vy: 0.3 + Math.random() * 0.4, sway: Math.random() * 6.28,
+        color: ["255,80,80", "255,193,7", "0,229,255", "100,220,100", "255,150,200"][i % 5],
+        r: 6 + Math.random() * 5,
+      }));
+      (function fxLoop(t) {
+        ctx.clearRect(0, 0, W, H);
+        // 烟花
+        for (let i = fireworks.length - 1; i >= 0; i--) {
+          const f = fireworks[i];
+          f.x += f.vx; f.y += f.vy; f.vy += 0.03; f.vx *= 0.99; f.life -= f.decay;
+          if (f.life <= 0) { fireworks.splice(i, 1); continue; }
+          ctx.globalAlpha = f.life;
+          ctx.fillStyle = `rgba(${f.color[0]},${f.color[1]},${f.color[2]},1)`;
+          ctx.beginPath(); ctx.arc(f.x, f.y, 1.5 + f.life * 1.5, 0, 6.283); ctx.fill();
+        }
+        // 气球
+        for (const bl of balloons) {
+          bl.y -= bl.vy; bl.sway += 0.01;
+          const bx = bl.x + Math.sin(bl.sway) * 15;
+          if (bl.y < -30) { bl.y = H * 0.9; }
+          ctx.globalAlpha = 0.6;
+          ctx.fillStyle = `rgba(${bl.color},.7)`;
+          ctx.beginPath(); ctx.ellipse(bx, bl.y, bl.r * 0.8, bl.r, 0, 0, 6.283); ctx.fill();
+          ctx.strokeStyle = `rgba(${bl.color},.3)`;
+          ctx.beginPath(); ctx.moveTo(bx, bl.y + bl.r); ctx.lineTo(bx, bl.y + bl.r + 14); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        requestAnimationFrame(fxLoop);
+      })(0);
+    }, 9000);
+    // 跳过按钮
+    const skip = document.getElementById("heroSkip");
+    if (skip) skip.addEventListener("click", () => {
+      // 直接触发所有延迟出现
+      ["heroKick", "heroSub2", "heroMeta", "heroNote", "heroCue"].forEach(id => {
+        const el = document.getElementById(id); if (el) el.style.opacity = "1";
+      });
+      const title = document.getElementById("heroTitle");
+      if (title && !title.classList.contains("ready")) {
+        const text = title.textContent;
+        title.textContent = "";
+        [...text].forEach(c => {
+          const s = document.createElement("span");
+          s.className = "ch" + (c === "，" ? " comma" : ""); s.textContent = c;
+          s.style.animationDelay = "0s"; title.appendChild(s);
+        });
+        title.style.opacity = "1"; title.classList.add("ready");
+      }
+      skip.style.display = "none";
+    });
+  }
+
+  /* ================= 右侧花边导航 ================= */
+  function setupSideNav() {
+    const nav = document.getElementById("sideNav");
+    if (!nav) return;
+    const secs = [...nav.querySelectorAll("a")].map(a => {
+      const sel = a.getAttribute("href");
+      return { a, el: document.querySelector(sel) };
+    });
+    const io = new IntersectionObserver(entries => {
+      entries.forEach(e => {
+        if (!e.isIntersecting) return;
+        secs.forEach(({ a, el }) => a.classList.toggle("on", el === e.target));
+      });
+    }, { rootMargin: "-40% 0px -55% 0px" });
+    secs.forEach(({ el }) => el && io.observe(el));
+    nav.querySelectorAll("a").forEach(a => a.addEventListener("click", e => {
+      e.preventDefault();
+      const sel = a.getAttribute("href");
+      if (window.Motion) Motion.scrollTo(sel); else document.querySelector(sel)?.scrollIntoView({ behavior: "smooth" });
+    }));
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
+    heroCinematic();
+    setupSideNav();
     setupReveal();
-    setupNav();
     setupCounters();
     setupCharts();
     initSandbox();
