@@ -16,25 +16,6 @@
 </head>
 <body>
 
-<!-- ============ 顶部导航 ============ -->
-<nav id="topnav">
-  <div class="nav-inner">
-    <a class="nav-brand" href="#hero">江滩潮涌<span>·</span>智防破局</a>
-    <div class="nav-links" id="navLinks">
-      <a href="#scene">场景</a>
-      <a href="#mapview">地图</a>
-      <a href="#pulse">脉动</a>
-      <a href="#nye">跨年夜</a>
-      <a href="#reeds">芦苇荡</a>
-      <a href="#diag">诊断</a>
-      <a href="#adapt">调适</a>
-      <a href="#success">成效</a>
-      <a href="#sandbox">沙盘</a>
-      <a href="#ending">启示</a>
-    </div>
-  </div>
-  <div class="nav-progress"><i id="progressBar"></i></div>
-</nav>
 <button id="menuBtn" aria-label="打开目录">☰</button>
 <div id="mobileMenu" hidden>
   <button id="menuClose" aria-label="关闭目录">×</button>
@@ -43,27 +24,42 @@
 </div>
 <nav id="dotnav" aria-label="章节导航"></nav>
 
-<!-- ============ S0 Hero ============ -->
-<header id="hero" class="sec sec--dark hero">
-  <div class="hero-bg" aria-hidden="true"></div>
-  <canvas id="heroTide" aria-hidden="true"></canvas>
-  <div class="wrap hero-inner">
-    <p class="hero-kicker reveal">公共管理案例 · 创新作品 · 交互式数据叙事</p>
-    <h1 class="hero-title reveal" id="heroTitle">江滩潮涌，智防破局</h1>
-    <p class="hero-sub reveal">临江地带大型集会活动中「人流 + 风险」智治的路径研究<br>—— 以汉口江滩智能系统为例</p>
-    <div class="hero-meta reveal">
-      <span class="chip">91 个监测日</span>
-      <span class="chip">13 个月度汇总</span>
-      <span class="chip">21 个出入口</span>
-      <span class="chip">2024.12 – 2026.07</span>
-    </div>
-    <p class="hero-note reveal">全部图表基于江滩办客流监测系统真实数据构建</p>
+<!-- ============ S0 Hero · 左真实影像 / 右叙事入口 ============ -->
+<header id="hero" class="sec sec--dark hero hero--photo">
+  <div class="hero-media">
+    <img class="hero-photo" src="assets/img/hero-guan-night.jpg"
+         alt="夜色中的武汉江汉关大楼，钟楼泛起暖金色灯光">
+    <canvas id="heroGlow" aria-hidden="true"></canvas>
+    <div class="hero-media-veil" aria-hidden="true"></div>
+    <p class="hero-credit">武汉 · 江汉关大楼<span>摄影 红渡厨 · Wikimedia Commons · CC BY-SA 4.0</span></p>
   </div>
-  <div class="hero-waves" aria-hidden="true">
-    <svg viewBox="0 0 1440 120" preserveAspectRatio="none">
-      <path class="wave w1" d="M0,64 C240,110 480,20 720,54 C960,88 1200,30 1440,64 L1440,120 L0,120 Z"/>
-      <path class="wave w2" d="M0,84 C260,40 520,110 780,80 C1040,50 1240,100 1440,78 L1440,120 L0,120 Z"/>
-    </svg>
+  <div class="hero-panel">
+    <div class="hero-inner">
+      <p class="hero-kicker reveal">公共管理案例 · 创新作品 · 交互式数据叙事</p>
+      <h1 class="hero-title reveal" id="heroTitle">江滩潮涌，智防破局</h1>
+      <p class="hero-sub reveal">数智赋能视角下汉口江滩大型集会人流风险防控的行动策略研究</p>
+      <div class="hero-meta reveal">
+        <span class="chip">91 个监测日</span>
+        <span class="chip">13 个月度汇总</span>
+        <span class="chip">21 个出入口</span>
+        <span class="chip">2024.12 – 2026.07</span>
+      </div>
+      <nav class="hero-cards reveal" aria-label="核心板块">
+        <a class="hero-card" href="#pulse">
+          <i>01</i><b>潮汐数据</b><small>91 个监测日里的客流规律与节律</small><em>↗</em>
+        </a>
+        <a class="hero-card" href="#mapview">
+          <i>02</i><b>潮涌地图</b><small>真实地图上重放每一次人流潮涌</small><em>↗</em>
+        </a>
+        <a class="hero-card" href="#diag">
+          <i>03</i><b>诊断与调适</b><small>系统如何从失灵走向变强</small><em>↗</em>
+        </a>
+        <a class="hero-card" href="#sandbox">
+          <i>04</i><b>决策沙盘</b><small>跨年夜指挥台，这一次交给你</small><em>↗</em>
+        </a>
+      </nav>
+      <p class="hero-note reveal">全部图表基于江滩办客流监测系统真实数据构建</p>
+    </div>
   </div>
   <div class="hero-cue" aria-hidden="true"><span></span></div>
 </header>
@@ -330,7 +326,7 @@
 <section class="divider" id="div-resil">
   <div class="divider-sticky">
     <span class="d-char">韧</span>
-    <p class="d-hook">失灵之后，一套系统如何学会变强</p>
+    <p class="d-hook">迭代优化，一套系统如何学会变强</p>
   </div>
 </section>
 

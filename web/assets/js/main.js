@@ -805,23 +805,6 @@
       io.observe(el);
     });
   }
-  function setupNav() {
-    const bar = document.getElementById("progressBar");
-    const links = document.querySelectorAll("#navLinks a");
-    const secs = [...links].map(a => document.querySelector(a.getAttribute("href")));
-    addEventListener("scroll", () => {
-      const h = document.documentElement;
-      bar.style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight) * 100) + "%";
-    }, { passive: true });
-    const io = new IntersectionObserver(entries => {
-      entries.forEach(e => {
-        if (!e.isIntersecting) return;
-        links.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id));
-      });
-    }, { rootMargin: "-40% 0px -55% 0px" });
-    secs.forEach(s => s && io.observe(s));
-  }
-
   /* ================= 懒加载图表 ================= */
   function setupCharts() {
     const builders = [
@@ -1909,17 +1892,18 @@
         s.textContent = c;
         s.style.animationDelay = (0.15 + i * 0.09) + "s";
         el.appendChild(s);
+        if (c === "，") el.appendChild(document.createElement("br")); // 逗号后断行，两行海报式排版
       });
       requestAnimationFrame(() => el.classList.add("ready"));
     }
 
-    function heroTide() {
-      const cv = document.getElementById("heroTide");
+    function heroGlow() {
+      const cv = document.getElementById("heroGlow");
       if (!cv) return;
       const ctx = cv.getContext("2d");
       let W, H, heroVisible = true;
       const resize = () => {
-        // 半分辨率渲染 + CSS 拉伸：blur 像素成本 1/4
+        // 半分辨率渲染 + CSS 拉伸：氛围粒子成本 1/4
         W = cv.width = Math.max(2, Math.round(cv.clientWidth / 2));
         H = cv.height = Math.max(2, Math.round(cv.clientHeight / 2));
       };
@@ -1932,31 +1916,34 @@
           if (heroVisible && !was) requestAnimationFrame(loop);
         });
       }, { threshold: 0 }).observe(cv);
-      const bands = [
-        { amp: 26, len: 0.0032, speed: 0.00045, y: 0.58, col: "rgba(83,200,232,.10)" },
-        { amp: 34, len: 0.0021, speed: -0.0003, y: 0.70, col: "rgba(83,200,232,.07)" },
-        { amp: 20, len: 0.0045, speed: 0.0006, y: 0.82, col: "rgba(184,67,47,.09)" },
-      ];
+      // 庆祝光点：金/青两色，缓慢上浮 + 微闪，呼应照片暖金泛光
+      const COLORS = ["255,205,110", "140,220,240", "255,235,200"];
+      const dots = Array.from({ length: 42 }, () => ({
+        x: Math.random(), y: Math.random(),
+        r: 0.8 + Math.random() * 2.2,
+        vy: 0.00018 + Math.random() * 0.0005,
+        ph: Math.random() * Math.PI * 2,
+        tw: 0.0008 + Math.random() * 0.0016,
+        col: COLORS[(Math.random() * COLORS.length) | 0],
+        a: 0.25 + Math.random() * 0.5,
+      }));
       let last = 0;
       function loop(t) {
-        if (!heroVisible) return;               // hero 离屏即停，滚动零干扰
+        if (!heroVisible) return;               // hero 离屏即停
         if (t - last >= 50) {                   // ~20fps 足够（慢速氛围动画）
           last = t;
           ctx.clearRect(0, 0, W, H);
-          bands.forEach(b => {
-            const yb = H * b.y;
+          dots.forEach(d => {
+            d.y -= d.vy * 50 / 16;
+            if (d.y < -0.05) { d.y = 1.05; d.x = Math.random(); }
+            const alpha = d.a * (0.55 + 0.45 * Math.sin(t * d.tw + d.ph));
+            const g = ctx.createRadialGradient(d.x * W, d.y * H, 0, d.x * W, d.y * H, d.r * 3);
+            g.addColorStop(0, "rgba(" + d.col + "," + alpha.toFixed(3) + ")");
+            g.addColorStop(1, "rgba(" + d.col + ",0)");
+            ctx.fillStyle = g;
             ctx.beginPath();
-            ctx.moveTo(0, yb);
-            for (let x = 0; x <= W; x += 6) {
-              ctx.lineTo(x, yb + Math.sin(x * b.len + t * b.speed) * b.amp);
-            }
-            ctx.lineTo(W, H);
-            ctx.lineTo(0, H);
-            ctx.closePath();
-            ctx.filter = "blur(9px)";
-            ctx.fillStyle = b.col;
+            ctx.arc(d.x * W, d.y * H, d.r * 3, 0, Math.PI * 2);
             ctx.fill();
-            ctx.filter = "none";
           });
         }
         requestAnimationFrame(loop);
@@ -1975,7 +1962,7 @@
         const raf = t => { lenis.raf(t); requestAnimationFrame(raf); };
         requestAnimationFrame(raf);
       }
-      document.querySelectorAll("#navLinks a, .nav-brand").forEach(a => {
+      document.querySelectorAll(".hero-card").forEach(a => {
         a.addEventListener("click", e => {
           const sel = a.getAttribute("href");
           if (sel.length > 1 && document.querySelector(sel)) {
@@ -2006,15 +1993,16 @@
     function setupScenes() {
       if (reduced || !window.gsap || !window.ScrollTrigger) return;
       gsap.registerPlugin(ScrollTrigger);
-      // 章节过场卡：进入视口即快速浮现，停留大部分行程，尾段才交棒
+      // 章节过场卡：sticky 钉住段（150vh 行程中位）保持居中可见，
+      // 入场淡入 → 中段完整停留 → 离场段淡出
       document.querySelectorAll(".divider").forEach(dv => {
         const ch = dv.querySelector(".d-char");
         const hook = dv.querySelector(".d-hook");
-        gsap.timeline({ scrollTrigger: { trigger: dv, start: "top 70%", end: "bottom bottom", scrub: 0.6 } })
-          .fromTo(ch, { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1.02, ease: "none", duration: 0.22 })
-          .fromTo(hook, { opacity: 0, y: 30 }, { opacity: 1, y: 0, ease: "none", duration: 0.16 }, 0.1)
-          .to(hook, { opacity: 0, y: -22, ease: "none", duration: 0.16 }, 0.84)
-          .to(ch, { opacity: 0.15, scale: 1.1, ease: "none", duration: 0.18 }, 0.82);
+        gsap.timeline({ scrollTrigger: { trigger: dv, start: "top 70%", end: "bottom top", scrub: 0.6 } })
+          .fromTo(ch, { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1.02, ease: "none", duration: 0.2 })
+          .fromTo(hook, { opacity: 0, y: 30 }, { opacity: 1, y: 0, ease: "none", duration: 0.14 }, 0.08)
+          .to(hook, { opacity: 0, y: -22, ease: "none", duration: 0.16 }, 0.62)
+          .to(ch, { opacity: 0.15, scale: 1.1, ease: "none", duration: 0.18 }, 0.66);
       });
       // 失灵两章：图表随滚动逐日揭示
       scrubReveal("#nyeCompare");
@@ -2023,7 +2011,12 @@
 
     function init() {
       heroTitle();
-      if (!reduced) heroTide();
+      if (!reduced) heroGlow();
+      const photo = document.querySelector(".hero-photo");
+      if (photo) {
+        if (photo.complete) photo.classList.add("on");
+        else photo.addEventListener("load", () => photo.classList.add("on"));
+      }
       setupLenis();
       setupScenes();
     }
@@ -2089,7 +2082,6 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     setupReveal();
-    setupNav();
     setupCounters();
     setupCharts();
     initSandbox();
