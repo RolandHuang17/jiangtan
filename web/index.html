@@ -20,7 +20,7 @@
 <div id="mobileMenu" hidden>
   <button id="menuClose" aria-label="关闭目录">×</button>
   <p class="mm-title">江滩潮涌 · 智防破局</p>
-  <a href="#hero">首页</a><a href="#scene">序章 · 场景</a><a href="#mapview">潮涌地图</a><a href="#pulse">全年脉动</a><a href="#nye">失灵 · 跨年夜</a><a href="#reeds">失灵 · 芦苇荡</a><a href="#diag">诊断</a><a href="#adapt">调适与再造</a><a href="#success">成效 · 渡江节</a><a href="#sandbox">决策沙盘</a><a href="#ending">启示</a>
+  <a href="#hero">首页</a><a href="#scene">序章 · 场景</a><a href="#mapview">第一章 · 潮涌地图</a><a href="#pulse">第二章 · 潮汐数据</a><a href="#nye">第二章 · 失灵 · 跨年夜</a><a href="#reeds">第二章 · 失灵 · 芦苇荡</a><a href="#diag">第三章 · 诊断</a><a href="#gap">第三章 · 复盘</a><a href="#adapt">第四章 · 调适与再造</a><a href="#success">第五章 · 成效检验</a><a href="#sandbox">第六章 · 决策沙盘</a><a href="#ending">尾声 · 启示</a>
 </div>
 <nav id="dotnav" aria-label="章节导航"></nav>
 
@@ -36,7 +36,27 @@
   <div class="hero-panel">
     <div class="hero-inner">
       <p class="hero-kicker reveal">公共管理案例 · 创新作品 · 交互式数据叙事</p>
-      <h1 class="hero-title reveal" id="heroTitle">江滩潮涌，智防破局</h1>
+      <div class="hero-title-wrap reveal">
+        <span class="hero-spark s1" aria-hidden="true">✦</span>
+        <span class="hero-spark s2" aria-hidden="true">✦</span>
+        <span class="hero-spark s3" aria-hidden="true">✦</span>
+        <span class="hero-spark s4" aria-hidden="true">✦</span>
+        <h1 class="hero-title" id="heroTitle" data-br="4">江滩潮涌智防破局</h1>
+        <svg class="hero-flourish" viewBox="0 0 260 26" fill="none" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <linearGradient id="flourishGold" x1="0" y1="0" x2="260" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stop-color="#d9a441" stop-opacity="0"/>
+              <stop offset=".2" stop-color="#e8c97a"/>
+              <stop offset=".5" stop-color="#f5df9e"/>
+              <stop offset=".8" stop-color="#e8c97a"/>
+              <stop offset="1" stop-color="#d9a441" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <path d="M4 15 C 56 3, 108 25, 152 13 C 186 4, 224 6, 256 12"
+                stroke="url(#flourishGold)" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="256" cy="12" r="2.6" fill="#f5df9e"/>
+        </svg>
+      </div>
       <p class="hero-sub reveal">数智赋能视角下汉口江滩大型集会人流风险防控的行动策略研究</p>
       <div class="hero-meta reveal">
         <span class="chip">91 个监测日</span>
@@ -45,11 +65,11 @@
         <span class="chip">2024.12 – 2026.07</span>
       </div>
       <nav class="hero-cards reveal" aria-label="核心板块">
-        <a class="hero-card" href="#pulse">
-          <i>01</i><b>潮汐数据</b><small>91 个监测日里的客流规律与节律</small><em>↗</em>
-        </a>
         <a class="hero-card" href="#mapview">
-          <i>02</i><b>潮涌地图</b><small>真实地图上重放每一次人流潮涌</small><em>↗</em>
+          <i>01</i><b>潮涌地图</b><small>真实地图上重放每一次人流潮涌</small><em>↗</em>
+        </a>
+        <a class="hero-card" href="#pulse">
+          <i>02</i><b>潮汐数据</b><small>91 个监测日里的客流规律与节律</small><em>↗</em>
         </a>
         <a class="hero-card" href="#diag">
           <i>03</i><b>诊断与调适</b><small>系统如何从失灵走向变强</small><em>↗</em>
@@ -146,10 +166,10 @@
   </div>
 </section>
 
-<!-- ============ S3 全年脉动 ============ -->
+<!-- ============ S3 潮汐数据 ============ -->
 <section id="pulse" class="sec sec--tint">
   <div class="wrap">
-    <p class="kicker reveal">第二章 · 全年脉动</p>
+    <p class="kicker reveal">第二章 · 潮汐数据</p>
     <h2 class="reveal">把一年摊开看：<em>尖峰</em>在哪里</h2>
     <p class="lead reveal">从 2024 年末到 2026 年盛夏的 91 个监测日里，普通日客流稳定在 2–6 万人次；而几个异常醒目的尖峰，分别对应假期、网红景观与节庆活动——正是这些尖峰，考验着智能系统的预判能力。</p>
 
@@ -179,7 +199,7 @@
 <!-- ============ S3 失灵一：跨年夜 ============ -->
 <section id="nye" class="sec sec--dark">
   <div class="wrap">
-    <p class="kicker kicker--dark reveal">失灵 · 第一幕</p>
+    <p class="kicker kicker--dark reveal">第二章 · 失灵 · 跨年夜</p>
     <h2 class="reveal">被削减的冗余：<em>2024 跨年夜</em></h2>
     <p class="lead reveal">这是智能系统的一次「自信的失灵」：模型给出的数字看似笃定，治理方据此做出了资源决策——而现实，在深夜陡然转向。</p>
 
@@ -237,7 +257,7 @@
 <!-- ============ S4 失灵二：芦苇荡 ============ -->
 <section id="reeds" class="sec sec--dark">
   <div class="wrap">
-    <p class="kicker kicker--dark reveal">失灵 · 第二幕</p>
+    <p class="kicker kicker--dark reveal">第二章 · 失灵 · 芦苇荡</p>
     <h2 class="reveal">看不见的流量：<em>2025 芦苇花海</em></h2>
     <p class="lead reveal">2025 年 10 月下旬起，汉口江滩的芦苇花海在短视频平台走红。线上热度在数周内转化为线下潮水——而系统的数据源里，根本没有「短视频热度」这个变量。</p>
 
@@ -290,7 +310,7 @@
 <!-- ============ S 预测与现实的裂缝 ============ -->
 <section id="gap" class="sec sec--dark">
   <div class="wrap">
-    <p class="kicker kicker--dark reveal">失灵 · 复盘</p>
+    <p class="kicker kicker--dark reveal">第三章 · 复盘</p>
     <h2 class="reveal">系统相信的数字，<em> vs </em>真实发生的人口</h2>
     <p class="lead reveal">两次失灵的共同底色：模型给出的预测看起来笃定可信，现实却在它的视野之外。<b>裂缝不在数据的大小，而在数据的有无。</b></p>
 
@@ -397,7 +417,7 @@
 <!-- ============ S8 决策沙盘 ============ -->
 <section id="sandbox" class="sec sec--dark sandbox">
   <div class="wrap">
-    <p class="kicker kicker--dark reveal">决策沙盘 · 仿真推演</p>
+    <p class="kicker kicker--dark reveal">第六章 · 决策沙盘</p>
     <h2 class="reveal">12·31 指挥室之夜：<em>你</em>来执掌这次跨年</h2>
     <p class="lead reveal">这不是选择题，而是一次完整的夜间推演：18:00 到次日 00:30，每 30 分钟一个时间步。你将做出四次关键决策——每一次都会真实改变仿真模型的走向。目标只有一个：把滞留压到最低。</p>
 

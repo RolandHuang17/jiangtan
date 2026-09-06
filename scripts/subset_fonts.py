@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
-"""按页面实际用字，把两个字体源文件子集化为 woff2。
+"""按页面实际用字，把字体源文件子集化为 woff2。
 
 字体源（需先置于 CACHE，可用 curl 下载）：
-  mashanzheng.ttf  ← https://github.com/google/fonts/raw/main/ofl/mashanzheng/MaShanZheng-Regular.ttf
-  notoserifsc.ttf  ← https://github.com/google/fonts/raw/main/ofl/notoserifsc/NotoSerifSC%5Bwght%5D.ttf
+  mashanzheng.ttf      ← https://github.com/google/fonts/raw/main/ofl/mashanzheng/MaShanZheng-Regular.ttf
+  notoserifsc.ttf      ← https://github.com/google/fonts/raw/main/ofl/notoserifsc/NotoSerifSC%5Bwght%5D.ttf
+  yanshixiaxingkai.ttf ← https://github.com/wordshub/free-font/raw/master/assets/font/%E4%B8%AD%E6%96%87/%E5%85%B6%E4%BB%96%E5%AD%97%E4%BD%93/%E6%BC%94%E7%A4%BA%E5%A4%8F%E8%A1%8C%E6%A5%B7.ttf
+                         （演示夏行楷，免费商用；用于 hero 标题与过场卡 hook）
 
-产出 web/assets/fonts/：calli.woff2（书法 hero）、serif-700.woff2（章节标题）。
+产出 web/assets/fonts/：calli.woff2（书法回退）、serif-700.woff2（章节标题）、
+hero-brush.woff2（金字标题/过场卡 hook）。源文件缺失的项自动跳过。
 """
 import subprocess
 from pathlib import Path
@@ -16,6 +19,18 @@ OUT.mkdir(parents=True, exist_ok=True)
 CACHE = Path("/tmp/jt_font_cache")
 MSZ = CACHE / "mashanzheng.ttf"
 NSC = CACHE / "notoserifsc.ttf"
+YSK = CACHE / "yanshixiaxingkai.ttf"
+
+# 书法主字体只用在小范围文本：hero 两行标题、过场卡 hook 与大字。
+# 只收录这部分用字，控制体积（几十 KB 级）；页面文案改动后需重跑本脚本。
+BRUSH_TEXT = (
+    "江滩潮涌智防破局"
+    "潮韧演"
+    "看不见的流量正从哪扇门涌入"
+    "迭代优化一套系统如何学会变强"
+    "这一次指挥台交给你"
+    "，。？：、！·—"
+)
 
 
 def collect_text() -> str:
@@ -50,19 +65,28 @@ def main():
     except ImportError:
         subprocess.run(["pip3", "install", "brotli", "fonttools", "--quiet"], check=True)
 
-    text = collect_text()
-    print(f"页面用字：{len(text)} 个字符")
+    if MSZ.exists():
+        subset_font(MSZ, collect_text(), OUT / "calli.woff2")
+    else:
+        print(f"  跳过 calli.woff2（缺 {MSZ.name}）")
 
-    subset_font(MSZ, text, OUT / "calli.woff2")
+    if NSC.exists():
+        # 可变宋体：实例化 700 字重再子集
+        from fontTools.ttLib import TTFont
+        from fontTools.varLib.instancer import instantiateVariableFont
+        inst = CACHE / "notoserifsc-700.ttf"
+        vf = TTFont(str(NSC))
+        instantiateVariableFont(vf, {"wght": 700}, inplace=True)
+        vf.save(str(inst))
+        subset_font(inst, collect_text(), OUT / "serif-700.woff2")
+    else:
+        print(f"  跳过 serif-700.woff2（缺 {NSC.name}）")
 
-    # 可变宋体：实例化 700 字重再子集
-    from fontTools.ttLib import TTFont
-    from fontTools.varLib.instancer import instantiateVariableFont
-    inst = CACHE / "notoserifsc-700.ttf"
-    vf = TTFont(str(NSC))
-    instantiateVariableFont(vf, {"wght": 700}, inplace=True)
-    vf.save(str(inst))
-    subset_font(inst, text, OUT / "serif-700.woff2")
+    if YSK.exists():
+        subset_font(YSK, BRUSH_TEXT, OUT / "hero-brush.woff2")
+    else:
+        print(f"  跳过 hero-brush.woff2（缺 {YSK.name}）")
+
     print("字体子集完成 →", OUT)
 
 

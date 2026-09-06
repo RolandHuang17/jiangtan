@@ -1884,15 +1884,24 @@
     function heroTitle() {
       const el = document.getElementById("heroTitle");
       if (!el) return;
-      const text = el.textContent;
+      const text = (el.textContent || "").trim();
+      const br = parseInt(el.dataset.br || "0", 10) || text.length;
       el.textContent = "";
-      [...text].forEach((c, i) => {
-        const s = document.createElement("span");
-        s.className = "ch" + (c === "，" ? " comma" : "");
-        s.textContent = c;
-        s.style.animationDelay = (0.15 + i * 0.09) + "s";
-        el.appendChild(s);
-        if (c === "，") el.appendChild(document.createElement("br")); // 逗号后断行，两行海报式排版
+      let delay = 0.15;
+      // 按 data-br 拆成两行，每行一个 .hl 承载金色渐变（渐变沿行流动）
+      const lines = [text.slice(0, br), text.slice(br)].filter(Boolean);
+      lines.forEach(line => {
+        const hl = document.createElement("span");
+        hl.className = "hl";
+        [...line].forEach(c => {
+          const s = document.createElement("span");
+          s.className = "ch";
+          s.textContent = c;
+          s.style.animationDelay = delay + "s";
+          delay += 0.09;
+          hl.appendChild(s);
+        });
+        el.appendChild(hl);
       });
       requestAnimationFrame(() => el.classList.add("ready"));
     }
@@ -2027,15 +2036,37 @@
   function initNavExtras() {
     const nav = document.getElementById("dotnav");
     if (nav) {
+      // 章节体系：[section id, 章, 板块名]
       const secs = [
-        ["hero", "首页"], ["scene", "序章·场景"], ["mapview", "潮涌地图"], ["pulse", "全年脉动"],
-        ["nye", "失灵·跨年夜"], ["reeds", "失灵·芦苇荡"], ["diag", "诊断"], ["adapt", "调适与再造"],
-        ["success", "成效·渡江节"], ["sandbox", "决策沙盘"], ["ending", "启示"],
+        ["hero", "", "首页"],
+        ["scene", "序章", "场景"],
+        ["mapview", "第一章", "潮涌地图"],
+        ["pulse", "第二章", "潮汐数据"],
+        ["nye", "第二章", "失灵 · 跨年夜"],
+        ["reeds", "第二章", "失灵 · 芦苇荡"],
+        ["diag", "第三章", "诊断"],
+        ["gap", "第三章", "复盘"],
+        ["adapt", "第四章", "调适与再造"],
+        ["success", "第五章", "成效检验"],
+        ["sandbox", "第六章", "决策沙盘"],
+        ["ending", "尾声", "启示"],
       ];
-      const btns = secs.map(([id, n]) => {
+      // 沿点列滑行的光晕，跟随当前章节
+      const cursor = document.createElement("i");
+      cursor.className = "dn-cursor";
+      nav.appendChild(cursor);
+      const moveCursor = btn => {
+        cursor.style.height = btn.offsetHeight + "px";
+        cursor.style.transform = "translateY(" + btn.offsetTop + "px)";
+      };
+      const btns = secs.map(([id, ch, name]) => {
         const btn = document.createElement("button");
-        btn.dataset.n = n;
-        btn.setAttribute("aria-label", "跳转到" + n);
+        btn.setAttribute("aria-label", "跳转到" + (ch ? ch + " · " : "") + name);
+        const lab = document.createElement("span");
+        lab.className = "dn-label";
+        if (ch) { const b = document.createElement("b"); b.textContent = ch; lab.appendChild(b); }
+        const i = document.createElement("i"); i.textContent = name; lab.appendChild(i);
+        btn.appendChild(lab);
         btn.addEventListener("click", () => Motion.scrollTo("#" + id));
         nav.appendChild(btn);
         return [id, btn];
@@ -2043,10 +2074,18 @@
       const io = new IntersectionObserver(entries => {
         entries.forEach(e => {
           if (!e.isIntersecting) return;
-          btns.forEach(([id, b]) => b.classList.toggle("on", id === e.target.id));
+          btns.forEach(([id, b]) => {
+            const on = id === e.target.id;
+            b.classList.toggle("on", on);
+            if (on) moveCursor(b);
+          });
         });
       }, { rootMargin: "-45% 0px -50% 0px" });
       secs.forEach(([id]) => { const s = document.getElementById(id); if (s) io.observe(s); });
+      addEventListener("resize", () => {
+        const on = nav.querySelector("button.on");
+        if (on) moveCursor(on);
+      });
     }
     const menu = document.getElementById("mobileMenu");
     if (menu) {
