@@ -1,0 +1,36 @@
+{
+ "crossyear": {
+  "date": "2024-12-31",
+  "total_in": 107286,
+  "total_out": 96885,
+  "dec2024_in": 1179704,
+  "day_share_of_month_pct": 9.1,
+  "peak_cum_retention": 30414,
+  "peak_cum_retention_time": "次日 00:05（元旦凌晨）",
+  "source": "平台截图《跨年夜累计滞留》"
+ },
+ "dujiangjie_2025": {
+  "date": "2025-07-16",
+  "total_in": 38045,
+  "total_out": 36114,
+  "peak_retention": 14802,
+  "peak_retention_time": "20:10-20:15",
+  "source": "平台截图《25渡江节累计滞留》"
+ },
+ "dujiangjie_2026": {
+  "date": "2026-07-16",
+  "total_in": 36235,
+  "total_out": 36335,
+  "peak_retention": 12978,
+  "peak_retention_time": "20:00-20:05",
+  "source": "平台截图《26渡江节累计滞留》"
+ },
+ "reeds": {
+  "peak_day": "2025-11-01",
+  "peak_in": 161448,
+  "baseline_avg_in": 38673,
+  "multiple": 4.2,
+  "yongqing_peak_in": 37078,
+  "yongqing_baseline_avg_in": 3744
+ }
+}
