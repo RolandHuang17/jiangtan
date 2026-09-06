@@ -5,3 +5,7 @@ __pycache__/
 .jt_overpass_cache/
 node_modules/
 .vercel
+*.docx
+*.lnk
+.v2c/
+.video_agent/

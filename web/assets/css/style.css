@@ -308,12 +308,6 @@ img { max-width: 100%; display: block; }
 #mapShell.map-rain::after {
   background: radial-gradient(120% 90% at 50% 42%, rgba(46,80,120,.10) 40%, rgba(8,16,30,.62) 100%);
 }
-.map-rain-tint {
-  position: absolute; inset: 0; z-index: 2; pointer-events: none;
-  background: linear-gradient(180deg, rgba(46,84,128,.10), rgba(20,44,70,.16));
-  opacity: 0; transition: opacity 1.2s ease;
-}
-#mapShell.map-rain .map-rain-tint { opacity: 1; }
 .heat-toggle { display: inline-flex; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
 .heat-toggle button {
   font-family: var(--sans); cursor: pointer; font-size: 12.5px; padding: 5px 18px;
@@ -421,9 +415,8 @@ img { max-width: 100%; display: block; }
   position: absolute; top: 16px; right: 18px; background: none; border: 0;
   color: var(--snow); font-size: 30px; cursor: pointer;
 }
-@media (max-width: 900px) {
+@media (max-width: 1200px) {
   #menuBtn { display: block; }
-  #menuBtn b { display: none; }
 }
 .panel--dark .caption { color: #7d90a5; border-top-color: var(--night-line); }
 .caption b { color: var(--red); }
@@ -580,6 +573,7 @@ img { max-width: 100%; display: block; }
   color: var(--good); font-size: 11.5px; letter-spacing: 1px;
   display: flex; align-items: center; gap: 6px;
 }
+.sb2-live[hidden] { display: none; }
 .sb2-live i {
   width: 8px; height: 8px; border-radius: 50%; background: var(--good);
   animation: liveblink 1s ease-in-out infinite;
@@ -1000,7 +994,7 @@ img { max-width: 100%; display: block; }
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 860px) {
-  .grid3, .grid2, .grid2x2, .duo, .duo--shots, .sb-grid { grid-template-columns: 1fr; }
+  .grid3, .grid2, .grid2x2, .duo, .duo--shots { grid-template-columns: 1fr; }
   .sec { padding: 68px 0 60px; }
   .chart { height: 330px; }
   .chart--tall { height: 400px; }

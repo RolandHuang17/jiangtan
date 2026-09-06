@@ -379,7 +379,7 @@
     const EVAC_OPTS = [
       { v: "none", n: "自然消散", p: "不干预，让游客自行选择离园方式与时机。", c: 0 },
       { v: "walk", n: "步行优先引导", p: "广播沿江步行疏散路线，志愿者沿线引导——不花大钱但见效。", c: 1 },
-      { v: "metro", n: "地铁临时加班", p: "协调地铁三、二七线延时停靠江滩站，大客流快速疏运。", c: 2 },
+      { v: "metro", n: "地铁临时加班", p: "协调地铁线路延时运营、重点站点增开接驳，大客流快速疏运。", c: 2 },
     ];
     const FINAL_OPTS = [
       { v: "keep", n: "维持现状", p: "常规清场节奏，不追加措施。", c: 0 },
@@ -489,7 +489,7 @@
       flashIf($("sbC"), r ? fmt(r.cap) : "—");
       flashIf($("sbQ"), r ? fmt(r.Q) : "0");
       const w = $("sbWeather");
-      if (tShown >= 6) { w.textContent = "🌧 小到中雨"; w.className = "w-rain"; }
+      if (tShown >= 12) { w.textContent = "🌧 小到中雨"; w.className = "w-rain"; }
       else { w.textContent = "☀ 夜间晴"; w.className = "w-clear"; }
       // 夜晚进度条光标
       const cur = $("sbCursor");
@@ -638,14 +638,14 @@
           { data: [] },
         ] });
         updateHud(prev);
-        const cls = tShown === 6 ? "l-rain" : (r.S > 12000 ? "l-warn" : "");
+        const cls = tShown === 12 ? "l-rain" : (r.S > 12000 ? "l-warn" : "");
         log(BASE_LOGS[tShown], cls);
         if (tShown === 12 && dec.emerg !== "C") {
           log(`预案将自 <b>${SIM.TIMES[12 + ({ ai: 4, sm: 2, wx: 0 })[dec.data]]}</b> 起完全生效（响应延迟取决于数据源）。`);
         }
         if (tShown >= 12 && !warned && r.S > 8000) {
           warned = true;
-          log(`🚨 滞留压力突破 1 万人，各主要出口持续满负荷。`, "l-warn");
+          log(`🚨 滞留压力突破 8 千，各主要出口持续满负荷。`, "l-warn");
         }
         if (tShown >= to) {
           timer = null;
@@ -654,7 +654,7 @@
           return;
         }
         // 降雨步长停顿 1.7s（事件感），其余 900ms
-        timer = setTimeout(tick, tShown === 6 ? 1700 : BASE_MS);
+        timer = setTimeout(tick, tShown === 12 ? 1700 : BASE_MS);
       };
       timer = setTimeout(tick, BASE_MS);
     }
@@ -765,7 +765,6 @@
       dec = { data: "ai", res: "-25", flow: "open", emerg: "C", evac: "none", final: "keep" };
       result = null; tShown = -1; warned = false; phase = "idle";
       $("sbReport").hidden = true;
-      $("sbLive").hidden = true;
       $("sbLog").innerHTML = "";
       ensureChart().setOption({ series: [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }] });
       updateHud(null);
@@ -1456,15 +1455,6 @@
       });
     }
 
-    function chipTo(ev) {
-      userTouched = true;
-      pause();
-      const dateMap = { crossyear: "2024-12-31", reeds: "2025-11-01", dj25: "2025-07-16", dj26: "2026-07-16" };
-      const idx = ev === "baseline" ? 0 : states.findIndex(s => s.date === dateMap[ev]);
-      applyState(idx < 0 ? 0 : idx);
-      flyFor(ev);
-    }
-
     function openPanel(name) {
       const panel = document.getElementById("mapPanel");
       const g = D.gates.baseline_avg_in_per_gate[name] || 0;
@@ -1702,7 +1692,7 @@
   /* ================= 门级热力日历（进/出可切换） ================= */
   const heatMode = { v: "in" };   // 当前视角
   const HEAT_CAP = {
-    in: "进客流视角 · 颜色越亮 = 越接近该门自身的峰值（各门独立归一化，悬停查看当日绝对值与占比）。数据：90 个监测日报表。",
+    in: "进客流视角 · 颜色越亮 = 越接近该门自身的峰值（各门独立归一化，悬停查看当日绝对值与占比）。数据：91 个监测日报表。",
     out: "出客流视角 · 颜色越亮 = 越接近该门自身的出客流峰值（各门独立归一化）。对比进视角，可以看出哪些门承担了主要的离园疏送压力——量级小的门因基数低，色块同样会饱和。",
   };
   function buildGateHeat() {
