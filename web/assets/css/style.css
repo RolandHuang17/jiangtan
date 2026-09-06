@@ -710,11 +710,6 @@ img { max-width: 100%; display: block; }
   .sb2-card { width: 100%; max-width: 340px; }
 }
 
-/* ---------- 页脚 ---------- */
-.site-foot { margin-top: 56px; padding-top: 24px; border-top: 1px solid var(--line); }
-.site-foot p { font-size: 13px; color: var(--ink-2); }
-.site-foot .foot-dim { color: #9a948a; font-size: 12px; margin-top: 4px; }
-
 /* ---------- 潮涌地图 ---------- */
 .sec--map { padding-bottom: 72px; }
 .map-shell {

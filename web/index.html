@@ -64,14 +64,6 @@
   <div class="hero-cue" aria-hidden="true"><span></span></div>
 </header>
 
-<!-- ============ 过场 · 夜 ============ -->
-<section class="divider" id="div-night">
-  <div class="divider-sticky">
-    <span class="d-char">夜</span>
-    <p class="d-hook">一场雨，如何击穿一次自信的决策</p>
-  </div>
-</section>
-
 <!-- ============ S1 场景 ============ -->
 <section id="scene" class="sec">
   <div class="wrap">
@@ -487,21 +479,6 @@
         <li>地图建筑轮廓（1,502 栋）为 OSM 真实数据；建筑高度取 OSM 标签值，缺失者按风格化示意高度渲染（10–44 米），仅用于空间氛围表达，不代表真实楼高。</li>
       </ul>
     </details>
-
-    <details class="fold reveal">
-      <summary>技术工具说明（对应大赛 2000 字文字说明）</summary>
-      <ul class="notes">
-        <li>数据清洗：Python + openpyxl，将 104 份 xlsx 报表解析为结构化 JSON 数据集（可复跑脚本 scripts/prepare_data.py）。</li>
-        <li>可视化：Apache ECharts 5（本地化部署，离线可演示）；交互叙事与决策沙盘：原生 HTML/CSS/JavaScript 实现，无需服务器。</li>
-        <li>AI 辅助：大语言模型辅助完成文案组织、代码生成与图表设计；全部数据事实与关键论断均经人工比对原始报表核验。</li>
-        <li>创作过程、使用方式与教学研讨赋能方式详见随作品提交的 2000 字文字说明。</li>
-      </ul>
-    </details>
-
-    <footer class="site-foot" data-v="git">
-      <p>公共管理案例大赛 · 创新作品（交互网页/程序） · 本页面所有数字均可回溯至原始客流报表</p>
-      <p class="foot-dim">数据仅供案例教学与研究使用 · 闸门示意图非精确地理坐标</p>
-    </footer>
   </div>
 </section>
 
