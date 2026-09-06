@@ -16,21 +16,6 @@
 </head>
 <body>
 
-<!-- ============ 顶部导航 ============ -->
-<div id="brandLogo" aria-hidden="true"><span>潮</span>涌</div>
-<nav id="sideNav" aria-label="章节导航">
-  <a href="#hero" data-n="首页"><i></i><em>首页</em></a>
-  <a href="#scene" data-n="场景"><i></i><em>场景</em></a>
-  <a href="#mapview" data-n="地图"><i></i><em>地图</em></a>
-  <a href="#pulse" data-n="脉动"><i></i><em>脉动</em></a>
-  <a href="#nye" data-n="跨年夜"><i></i><em>跨年夜</em></a>
-  <a href="#reeds" data-n="芦苇荡"><i></i><em>芦苇荡</em></a>
-  <a href="#diag" data-n="诊断"><i></i><em>诊断</em></a>
-  <a href="#adapt" data-n="调适"><i></i><em>调适</em></a>
-  <a href="#success" data-n="成效"><i></i><em>成效</em></a>
-  <a href="#sandbox" data-n="沙盘"><i></i><em>沙盘</em></a>
-  <a href="#ending" data-n="启示"><i></i><em>启示</em></a>
-</nav>
 <button id="menuBtn" aria-label="打开目录">☰</button>
 <div id="mobileMenu" hidden>
   <button id="menuClose" aria-label="关闭目录">×</button>
@@ -39,51 +24,44 @@
 </div>
 <nav id="dotnav" aria-label="章节导航"></nav>
 
-<!-- ============ S0 Hero 电影化开场 ============ -->
-<header id="hero" class="hero">
-  <canvas id="heroStars" aria-hidden="true"></canvas>
-  <div class="hero-sky" aria-hidden="true"></div>
-  <div class="hero-building" id="heroBuilding" aria-hidden="true">
-    <svg viewBox="0 0 200 320" fill="none">
-      <defs><linearGradient id="bld" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#0a1828" stop-opacity=".95"/><stop offset="1" stop-color="#0c1c30" stop-opacity=".98"/>
-      </linearGradient></defs>
-      <rect x="20" y="180" width="160" height="140" fill="url(#bld)" stroke="rgba(0,213,255,.15)" stroke-width="1"/>
-      <rect x="80" y="60" width="40" height="120" fill="url(#bld)" stroke="rgba(0,213,255,.2)" stroke-width="1"/>
-      <polygon points="80,60 100,30 120,60" fill="#0a1828" stroke="rgba(0,213,255,.25)" stroke-width="1"/>
-      <circle cx="100" cy="95" r="18" fill="#06101e" stroke="rgba(0,229,255,.5)" stroke-width="1.5" id="clockFace"/>
-      <line id="clockH" x1="100" y1="95" x2="100" y2="83" stroke="rgba(0,229,255,.8)" stroke-width="2" stroke-linecap="round"/>
-      <line id="clockM" x1="100" y1="95" x2="108" y2="85" stroke="rgba(0,229,255,.6)" stroke-width="1.5" stroke-linecap="round"/>
-      <circle cx="100" cy="95" r="2.5" fill="rgba(0,229,255,.9)"/>
-      <rect x="35" y="195" width="12" height="24" fill="rgba(0,180,255,.08)"/>
-      <rect x="55" y="195" width="12" height="24" fill="rgba(0,180,255,.08)"/>
-      <rect x="135" y="195" width="12" height="24" fill="rgba(0,180,255,.08)"/>
-      <rect x="155" y="195" width="12" height="24" fill="rgba(0,180,255,.08)"/>
-      <rect x="35" y="230" width="12" height="24" fill="rgba(0,180,255,.06)"/>
-      <rect x="55" y="230" width="12" height="24" fill="rgba(0,180,255,.06)"/>
-      <rect x="135" y="230" width="12" height="24" fill="rgba(0,180,255,.06)"/>
-      <rect x="155" y="230" width="12" height="24" fill="rgba(0,180,255,.06)"/>
-    </svg>
+<!-- ============ S0 Hero · 左真实影像 / 右叙事入口 ============ -->
+<header id="hero" class="sec sec--dark hero hero--photo">
+  <div class="hero-media">
+    <img class="hero-photo" src="assets/img/hero-guan-night.jpg"
+         alt="夜色中的武汉江汉关大楼，钟楼泛起暖金色灯光">
+    <canvas id="heroGlow" aria-hidden="true"></canvas>
+    <div class="hero-media-veil" aria-hidden="true"></div>
+    <p class="hero-credit">武汉 · 江汉关大楼<span>摄影 红渡厨 · Wikimedia Commons · CC BY-SA 4.0</span></p>
   </div>
-  <div class="hero-crowd" aria-hidden="true">
-    <svg viewBox="0 0 1200 80" preserveAspectRatio="none" fill="none">
-      <path d="M0,80 L0,55 Q20,45 40,52 L45,40 Q50,30 58,38 L62,50 Q85,42 100,50 L105,35 Q112,28 118,38 L120,50 L150,48 Q160,40 170,46 L175,55 Q200,50 220,52 L225,38 Q230,30 238,40 L242,52 L270,45 Q280,38 290,46 L295,55 Q320,48 340,52 L345,36 Q352,28 360,38 L365,50 Q390,45 410,50 L415,35 Q422,28 430,38 L435,52 L460,48 Q470,40 480,46 L485,55 Q510,48 530,52 L535,36 Q542,28 550,38 L555,50 Q580,45 600,50 L605,35 Q612,28 620,38 L625,52 L650,48 Q660,40 670,46 L675,55 Q700,48 720,52 L725,38 Q732,30 740,40 L745,52 L770,45 Q780,38 790,46 L795,55 Q820,48 840,52 L845,36 Q852,28 860,38 L865,50 Q890,45 910,50 L915,35 Q922,28 930,38 L935,52 Q960,48 980,52 L985,38 Q992,30 1000,40 L1005,52 Q1030,45 1050,50 L1055,36 Q1062,28 1070,38 L1075,52 L1100,48 Q1110,40 1120,46 L1125,55 Q1150,48 1170,52 L1175,38 Q1182,30 1190,40 L1200,55 L1200,80 Z" fill="#030810"/>
-    </svg>
-  </div>
-  <canvas id="heroFx" aria-hidden="true"></canvas>
-  <div class="wrap hero-inner">
-    <div class="hero-scene-label" id="sceneLabel" style="opacity:0">武汉 · 江汉关 · 跨年夜</div>
-    <p class="hero-kicker reveal" id="heroKick" style="opacity:0">公共管理案例 · 创新作品 · 交互式数据叙事</p>
-    <h1 class="hero-title reveal" id="heroTitle" style="opacity:0">江滩潮涌，智防破局</h1>
-    <p class="hero-sub2 reveal" id="heroSub2" style="opacity:0">数智赋能视角下汉口江滩大型集会人流风险防控的行动策略研究</p>
-    <div class="hero-meta reveal" id="heroMeta" style="opacity:0">
-      <span class="chip">91 个监测日</span><span class="chip">13 个月度汇总</span>
-      <span class="chip">21 个出入口</span><span class="chip">2024.12 – 2026.07</span>
+  <div class="hero-panel">
+    <div class="hero-inner">
+      <p class="hero-kicker reveal">公共管理案例 · 创新作品 · 交互式数据叙事</p>
+      <h1 class="hero-title reveal" id="heroTitle">江滩潮涌，智防破局</h1>
+      <p class="hero-sub reveal">数智赋能视角下汉口江滩大型集会人流风险防控的行动策略研究</p>
+      <div class="hero-meta reveal">
+        <span class="chip">91 个监测日</span>
+        <span class="chip">13 个月度汇总</span>
+        <span class="chip">21 个出入口</span>
+        <span class="chip">2024.12 – 2026.07</span>
+      </div>
+      <nav class="hero-cards reveal" aria-label="核心板块">
+        <a class="hero-card" href="#pulse">
+          <i>01</i><b>潮汐数据</b><small>91 个监测日里的客流规律与节律</small><em>↗</em>
+        </a>
+        <a class="hero-card" href="#mapview">
+          <i>02</i><b>潮涌地图</b><small>真实地图上重放每一次人流潮涌</small><em>↗</em>
+        </a>
+        <a class="hero-card" href="#diag">
+          <i>03</i><b>诊断与调适</b><small>系统如何从失灵走向变强</small><em>↗</em>
+        </a>
+        <a class="hero-card" href="#sandbox">
+          <i>04</i><b>决策沙盘</b><small>跨年夜指挥台，这一次交给你</small><em>↗</em>
+        </a>
+      </nav>
+      <p class="hero-note reveal">全部图表基于江滩办客流监测系统真实数据构建</p>
     </div>
-    <p class="hero-note reveal" id="heroNote" style="opacity:0">全部图表基于江滩办客流监测系统真实数据构建</p>
   </div>
-  <button id="heroSkip" aria-label="跳过开场" style="opacity:0">跳过 ›</button>
-  <div class="hero-cue" id="heroCue" aria-hidden="true" style="opacity:0"><span></span></div>
+  <div class="hero-cue" aria-hidden="true"><span></span></div>
 </header>
 
 <!-- ============ 过场 · 夜 ============ -->
@@ -348,7 +326,7 @@
 <section class="divider" id="div-resil">
   <div class="divider-sticky">
     <span class="d-char">韧</span>
-    <p class="d-hook">失灵之后，一套系统如何学会变强</p>
+    <p class="d-hook">迭代优化，一套系统如何学会变强</p>
   </div>
 </section>
 
