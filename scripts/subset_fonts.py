@@ -5,7 +5,9 @@
   mashanzheng.ttf      ← https://github.com/google/fonts/raw/main/ofl/mashanzheng/MaShanZheng-Regular.ttf
   notoserifsc.ttf      ← https://github.com/google/fonts/raw/main/ofl/notoserifsc/NotoSerifSC%5Bwght%5D.ttf
   yanshixiaxingkai.ttf ← https://github.com/wordshub/free-font/raw/master/assets/font/%E4%B8%AD%E6%96%87/%E5%85%B6%E4%BB%96%E5%AD%97%E4%BD%93/%E6%BC%94%E7%A4%BA%E5%A4%8F%E8%A1%8C%E6%A5%B7.ttf
-                         （演示夏行楷，免费商用；用于 hero 标题与过场卡 hook）
+                         （演示夏行楷，免费商用）
+  pangmencushu.ttf     ← https://github.com/wordshub/free-font/raw/master/assets/font/%E4%B8%AD%E6%96%87/%E5%BA%9E%E9%97%A8%E6%AD%A3%E9%81%93%E5%AD%97%E4%BD%93%E7%B3%BB%E5%88%97/%E5%BA%9E%E9%97%A8%E6%AD%A3%E9%81%93%E7%B2%97%E4%B9%A6%E4%BD%93.ttf
+                         （庞门正道粗书体，免费商用；hero 标题/过场卡，大气磅礴）
 
 产出 web/assets/fonts/：calli.woff2（书法回退）、serif-700.woff2（章节标题）、
 hero-brush.woff2（金字标题/过场卡 hook）。源文件缺失的项自动跳过。
@@ -20,6 +22,7 @@ CACHE = Path("/tmp/jt_font_cache")
 MSZ = CACHE / "mashanzheng.ttf"
 NSC = CACHE / "notoserifsc.ttf"
 YSK = CACHE / "yanshixiaxingkai.ttf"
+PMC = CACHE / "pangmencushu.ttf"
 
 # 书法主字体只用在小范围文本：hero 两行标题、过场卡 hook 与大字。
 # 只收录这部分用字，控制体积（几十 KB 级）；页面文案改动后需重跑本脚本。
@@ -82,10 +85,13 @@ def main():
     else:
         print(f"  跳过 serif-700.woff2（缺 {NSC.name}）")
 
-    if YSK.exists():
+    if PMC.exists():
+        # 庞门正道粗书体为当前主书法字体，优先生成
+        subset_font(PMC, BRUSH_TEXT, OUT / "hero-brush.woff2")
+    elif YSK.exists():
         subset_font(YSK, BRUSH_TEXT, OUT / "hero-brush.woff2")
     else:
-        print(f"  跳过 hero-brush.woff2（缺 {YSK.name}）")
+        print("  跳过 hero-brush.woff2（缺 pangmencushu.ttf / yanshixiaxingkai.ttf）")
 
     print("字体子集完成 →", OUT)
 

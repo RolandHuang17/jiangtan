@@ -9,9 +9,9 @@
 - 页面内已同步展示图注署名（hero 左下角）。
 
 ## 字体
-- **hero-brush.woff2**：演示夏行楷（免费商用授权）
-  原始文件经 scripts/subset_fonts.py 按页面用字子集化（28 KB）。
-  来源镜像：https://github.com/wordshub/free-font（assets/font/中文/其他字体/演示夏行楷.ttf）
+- **hero-brush.woff2**：庞门正道粗书体（免费商用授权，庞门正道 2018 年发布）
+  原始文件经 scripts/subset_fonts.py 按页面用字子集化（31 KB）。
+  来源镜像：https://github.com/wordshub/free-font（assets/font/中文/庞门正道字体系列/庞门正道粗书体.ttf）
 - **calli.woff2**：Ma Shan Zheng（马善政书法体），SIL Open Font License 1.1
   https://github.com/google/fonts/tree/main/ofl/mashanzheng
 - **serif-700.woff2**：Noto Serif SC（思源宋体），SIL Open Font License 1.1

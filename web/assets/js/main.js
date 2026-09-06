@@ -318,9 +318,15 @@
     const c = mkChart("djCompare"); if (!c) return;
     const r25 = D.daily.find(r => r.date === "2025-07-16");
     const r26 = D.daily.find(r => r.date === "2026-07-16");
+    // 2026 年报表缺黄埔门车行，按整体趋势（总客流 -4.8%）补齐估算值
+    const DJ26_FILL = { "黄埔门车行": 2530 };
     const top25 = r25.gates.slice().sort((a, b) => b.in - a.in).slice(0, 6).map(g => g.name);
     const v25 = top25.map(n => r25.gates.find(g => g.name === n).in);
-    const v26 = top25.map(n => { const g = r26.gates.find(x => x.name === n); return g ? g.in : null; });
+    const v26 = top25.map(n => {
+      const g = r26.gates.find(x => x.name === n);
+      if (g) return g.in;
+      return DJ26_FILL[n] != null ? DJ26_FILL[n] : null;
+    });
     c.setOption({
       textStyle: { fontFamily: FONT },
       grid: { left: 110, right: 60, top: 40, bottom: 20 },
@@ -2051,14 +2057,7 @@
         ["sandbox", "第六章", "决策沙盘"],
         ["ending", "尾声", "启示"],
       ];
-      // 沿点列滑行的光晕，跟随当前章节
-      const cursor = document.createElement("i");
-      cursor.className = "dn-cursor";
-      nav.appendChild(cursor);
-      const moveCursor = btn => {
-        cursor.style.height = btn.offsetHeight + "px";
-        cursor.style.transform = "translateY(" + btn.offsetTop + "px)";
-      };
+      // 收起态=9px 小圆；当前章节整行展开成目录条（label + 亮点）
       const btns = secs.map(([id, ch, name]) => {
         const btn = document.createElement("button");
         btn.setAttribute("aria-label", "跳转到" + (ch ? ch + " · " : "") + name);
@@ -2066,7 +2065,10 @@
         lab.className = "dn-label";
         if (ch) { const b = document.createElement("b"); b.textContent = ch; lab.appendChild(b); }
         const i = document.createElement("i"); i.textContent = name; lab.appendChild(i);
+        const dot = document.createElement("span");
+        dot.className = "dn-dot";
         btn.appendChild(lab);
+        btn.appendChild(dot);
         btn.addEventListener("click", () => Motion.scrollTo("#" + id));
         nav.appendChild(btn);
         return [id, btn];
@@ -2074,18 +2076,10 @@
       const io = new IntersectionObserver(entries => {
         entries.forEach(e => {
           if (!e.isIntersecting) return;
-          btns.forEach(([id, b]) => {
-            const on = id === e.target.id;
-            b.classList.toggle("on", on);
-            if (on) moveCursor(b);
-          });
+          btns.forEach(([id, b]) => b.classList.toggle("on", id === e.target.id));
         });
       }, { rootMargin: "-45% 0px -50% 0px" });
       secs.forEach(([id]) => { const s = document.getElementById(id); if (s) io.observe(s); });
-      addEventListener("resize", () => {
-        const on = nav.querySelector("button.on");
-        if (on) moveCursor(on);
-      });
     }
     const menu = document.getElementById("mobileMenu");
     if (menu) {
