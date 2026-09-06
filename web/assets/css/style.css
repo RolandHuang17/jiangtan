@@ -586,13 +586,13 @@ img { max-width: 100%; display: block; }
 }
 @keyframes liveblink { 50% { opacity: .25; box-shadow: 0 0 2px rgba(76,208,141,.4); } }
 
-/* 夜晚进度带 */
+/* 夜晚进度带（28 步：18:00→次日 00:45，21:00 降雨 = 12/27 ≈ 44.4%） */
 .sb2-nightbar {
   position: relative; height: 8px; border-radius: 999px; margin: 8px 2px 3px;
-  background: linear-gradient(90deg, #1d3044 0%, #24374c 46%, rgba(239,83,80,.4) 46%, #1d3044 47%, #1d3044 100%);
+  background: linear-gradient(90deg, #1d3044 0%, #24374c 44%, rgba(239,83,80,.4) 44%, #1d3044 45%, #1d3044 100%);
 }
 .sb2-nightbar .rain {
-  position: absolute; left: 46.2%; top: -5px; width: 2px; height: 18px;
+  position: absolute; left: 44.4%; top: -5px; width: 2px; height: 18px;
   background: rgba(239,83,80,.75); border-radius: 2px;
 }
 .sb2-nightbar .cursor {
@@ -602,9 +602,14 @@ img { max-width: 100%; display: block; }
   box-shadow: 0 0 12px rgba(83,200,232,.8); transition: left .35s linear;
 }
 .sb2-nightbar-labels {
-  display: flex; justify-content: space-between; margin: 0 2px 6px;
+  position: relative; height: 14px; margin: 0 2px 6px;
   color: #5f7186; font-size: 9.5px;
 }
+.sb2-nightbar-labels span { position: absolute; transform: translateX(-50%); }
+.sb2-nightbar-labels span:nth-child(1) { left: 0; transform: none; }
+.sb2-nightbar-labels span:nth-child(2) { left: 44.4%; }
+.sb2-nightbar-labels span:nth-child(3) { left: 88.9%; }
+.sb2-nightbar-labels span:nth-child(4) { left: auto; right: 0; transform: none; }
 /* 左：状态仪表 */
 .sb2-left { display: flex; flex-direction: column; gap: 14px; }
 .sb2-clock {

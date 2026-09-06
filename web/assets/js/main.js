@@ -88,16 +88,31 @@
   /* ================= S2 全年散点 ================= */
   function buildYearScatter() {
     const c = mkChart("yearScatter"); if (!c) return;
-    const pts = D.daily.map(r => ({
-      value: [r.date, r.total_in],
-      g: r.group, out: r.total_out, dup: r.dup_of, holiday: r.holiday,
-      itemStyle: {
-        color: GROUP_COLOR[r.group],
-        opacity: r.group === "baseline" ? 0.75 : 0.95,
-        borderColor: "#fff", borderWidth: r.group === "baseline" ? 0 : 1,
-      },
-      symbolSize: r.group === "baseline" ? 9 : (r.group === "holiday" ? 12 : 13),
-    }));
+    // 峰值日：圈圈直接放大到数据点本体上（标签/tooltip 同源，日期天然准确）
+    const PEAK_STYLE = {
+      "2025-11-01": { size: 30, color: "#ff5a36", label: "11.1 峰值 16.1万", pos: "top" },
+      "2024-12-31": { size: 26, color: "#ff1f1f", label: "跨年夜 10.7万", pos: "right" },
+      "2025-11-02": { size: 20 },
+      "2025-05-03": { size: 18 },
+    };
+    const pts = D.daily.map(r => {
+      const pk = PEAK_STYLE[r.date];
+      return {
+        value: [r.date, r.total_in],
+        g: r.group, out: r.total_out, dup: r.dup_of, holiday: r.holiday,
+        itemStyle: {
+          color: pk && pk.color ? pk.color : GROUP_COLOR[r.group],
+          opacity: r.group === "baseline" ? 0.75 : 0.95,
+          borderColor: "#fff", borderWidth: r.group === "baseline" ? 0 : 1,
+          shadowBlur: pk && pk.color ? 14 : 0, shadowColor: pk && pk.color ? pk.color : "transparent",
+        },
+        symbolSize: pk ? pk.size : (r.group === "baseline" ? 9 : (r.group === "holiday" ? 12 : 13)),
+        label: pk && pk.label ? {
+          show: true, position: pk.pos || "top", distance: 8,
+          color: pk.color, fontWeight: 700, fontSize: 11.5, formatter: pk.label,
+        } : undefined,
+      };
+    });
     c.setOption({
       textStyle: { fontFamily: FONT },
       grid: { left: 60, right: 30, top: 34, bottom: 66 },
@@ -133,16 +148,8 @@
         },
         markArea: {
           silent: true, itemStyle: { color: "rgba(184,67,47,.06)" },
-          label: { color: "#b8432f", fontSize: 12, position: "insideTop", offset: [0, 6] },
+          label: { color: "#b8432f", fontSize: 12, position: "insideTopRight", offset: [0, 6] },
           data: [[{ xAxis: "2025-10-21", name: "芦苇荡期" }, { xAxis: "2025-12-20" }]],
-        },
-        markPoint: {
-          symbol: "pin", symbolSize: 52, itemStyle: { color: "#b8432f" },
-          label: { color: "#fff", fontSize: 10, formatter: p => p.data.val },
-          data: [
-            { coord: ["2025-11-01", 161448], val: "11.1\n16.1万" },
-            { coord: ["2024-12-31", 107286], val: "跨年夜\n10.7万", itemStyle: { color: "#ef5350" } },
-          ],
         },
       }],
     });
@@ -193,7 +200,7 @@
         },
         markArea: {
           silent: true, itemStyle: { color: "rgba(184,67,47,.07)" },
-          data: [[{ xAxis: "10月" }, { xAxis: "12月" }]],
+          data: [[{ xAxis: "25.10", name: "芦苇荡期" }, { xAxis: "25.12" }]],
         },
       }],
     });
@@ -236,10 +243,19 @@
     const recs = D.daily.filter(r => r.group === "reeds");
     const labels = recs.map(r => r.date.slice(5).replace("-", "."));
     const isWeekend = ds => { const d = new Date(ds + "T00:00:00"); const w = d.getDay(); return w === 0 || w === 6; };
-    const data = recs.map(r => ({
-      value: r.total_in,
-      itemStyle: isWeekend(r.date) ? { color: "#ef5350" } : { color: "#53c8e8" },
-    }));
+    const data = recs.map(r => {
+      // 峰值点本体放大 + 常显标签（与 tooltip 同源，日期天然准确）
+      const pk = { "2025-11-01": { size: 14, color: "#ff5a36", label: "11.1 峰值 16.1万" },
+                   "2025-11-15": { size: 12, color: "#ffb03a", label: "11.15 · 9.9万" } }[r.date];
+      return {
+        value: r.total_in,
+        symbolSize: pk ? pk.size : 5,
+        itemStyle: pk ? { color: pk.color, shadowBlur: 10, shadowColor: pk.color }
+                      : (isWeekend(r.date) ? { color: "#ef5350" } : { color: "#53c8e8" }),
+        label: pk ? { show: true, position: "top", distance: 8, color: pk.color,
+                      fontWeight: 700, fontSize: 11.5, formatter: pk.label } : undefined,
+      };
+    });
     c.setOption({
       textStyle: { fontFamily: FONT },
       grid: { left: 62, right: 28, top: 44, bottom: 34 },
@@ -255,20 +271,13 @@
       xAxis: Object.assign(axisDark(), { type: "category", data: labels, boundaryGap: false, axisLabel: { color: "#8ba0b5", interval: i => i % 5 === 0 } }),
       yAxis: Object.assign(axisDark(), { name: "进客流（人）", nameTextStyle: { color: "#7d90a5" }, max: 175000 }),
       series: [{
-        type: "line", data, smooth: 0.3, symbol: "circle", symbolSize: 5,
+        type: "line", data, smooth: 0.3, symbol: "circle",
         lineStyle: { color: "rgba(83,200,232,.6)", width: 2 },
         markLine: {
           symbol: "none", silent: true,
           lineStyle: { color: "#7d90a5", type: "dashed" },
           label: { color: "#7d90a5", formatter: "普通日均值 3.87 万", fontSize: 12 },
           data: [{ yAxis: D.meta.baseline_avg_in }],
-        },
-        markPoint: {
-          symbol: "pin", symbolSize: 54,
-          data: [
-            { coord: ["11.01", 161448], value: "11.1 峰值\n16.1万", itemStyle: { color: "#ef5350" }, label: { color: "#fff", fontSize: 10, formatter: p => p.data.value } },
-            { coord: ["11.15", 98650], value: "11.15\n9.9万", itemStyle: { color: "#d97b1c" }, label: { color: "#fff", fontSize: 10, formatter: p => p.data.value } },
-          ],
         },
       }],
       graphic: [{
@@ -357,7 +366,7 @@
       { v: "25", n: "上浮 25%", p: "额外预备队待命，疏运力量加倍。多花的每一分都是冗余。", c: 2 },
     ];
     const FLOW_OPTS = [
-      { v: "open", n: "全部闸口开放", p: "保障抵达体验，不限流。夜间约 6.6 万人将全部涌入。", c: 0 },
+      { v: "open", n: "全部闸口开放", p: "保障抵达体验，不限流。夜间约 6.3 万人将全部涌入。", c: 0 },
       { v: "loop", n: "单向循环动线", p: "进出口分离、单向循环：不减抵达，但通行能力提升 12%。", c: 1 },
       { v: "core", n: "核心闸口限流", p: "热点闸口分段放行，抵达约减 28%；闸外将出现候接队伍。", c: 1 },
       { v: "tier", n: "分级限流＋接驳", p: "三级限流＋接驳车疏散，抵达约减半，场外压力大部分被化解。", c: 2 },
@@ -385,7 +394,7 @@
       4: "19:00 夜景灯光亮起，客流达到白日峰值的 1.8 倍。",
       5: "多路观察哨报告：沿线三个主要出口排队超 100 米。",
       6: "音乐会进入高潮，主广场人山人海。",
-      7: "20:00 无人机航拍：园内人流已达设计容量的 78%。",
+      7: "无人机航拍：园内人流已达设计容量的 78%。",
       8: "沿线入口仍在涌入，热力图持续变红。",
       9: "社会车辆开始在沿江大道违停，挤占疏散车道。",
       10: "对讲机通报：黄浦路方向出现游客滞留苗头。",
@@ -399,13 +408,13 @@
       18: "22:30 指挥部大屏：滞留数字仍在增长。",
       19: "人流开始缓慢向外扩散，但速度远低于涌入园内时。",
       20: "🚶 沿江大道步行疏散人流绵延数百米。",
-      21: "23:00 各出口通行量开始回落，但仍高于雨天通行能力。",
+      21: "各出口通行量开始回落，但仍高于雨天通行能力。",
       22: "滞留压力达到峰值后开始缓慢回落。",
       23: "23:30 园内人数开始明显下降。",
       24: "🎆 00:00 元旦零点，江面烟火升起，园内仍有大量游客。",
       25: "各部门持续满负荷运转，清场工作稳步推进。",
       26: "00:30 园内人数降至峰值的四成以下。",
-      27: "🕛 01:00 推演结束。",
+      27: "推演结束。",
     };
     const DELAY_TXT = { ai: "60 分钟", sm: "30 分钟", wx: "0 分钟（已提前部署）" };
     const DATA_NAME = { ai: "仅 AI 历史预测", sm: "AI＋社媒热度", wx: "AI＋社媒＋天气预警" };
@@ -484,7 +493,7 @@
       else { w.textContent = "☀ 夜间晴"; w.className = "w-clear"; }
       // 夜晚进度条光标
       const cur = $("sbCursor");
-      if (cur) cur.style.left = (tShown < 0 ? 0 : Math.min(100, tShown / 13 * 100)) + "%";
+      if (cur) cur.style.left = (tShown < 0 ? 0 : Math.min(100, tShown / 27 * 100)) + "%";
       // 决策节点：已确认=done，进行中=now
       const nodes = document.querySelectorAll("#sbTrack .sb2-node");
       let decided = { idle: -1, deploy: 0, run: tShown >= 0 && tShown < 8 ? 0 : 1,
@@ -690,12 +699,12 @@
       const g = SIM.grade(result.peakStranding);
       const histPeak = SIM.HIST.peakStranding;
       const reasons = [];
-      if (dec.data === "ai") reasons.push("「仅 AI 历史」让你对 6.6 万夜间抵达与 21 时的降雨毫无防备，应急动作慢了 60 分钟");
+      if (dec.data === "ai") reasons.push("「仅 AI 历史」让你对 6.3 万夜间抵达与 21 时的降雨毫无防备，应急动作慢了 60 分钟");
       else if (dec.data === "sm") reasons.push("社媒热度补上了客流盲区，但降雨仍未进入视野，响应慢 30 分钟");
       else reasons.push("天气预警让你提前落子，响应零延迟");
       if (dec.res === "-25") reasons.push("被削减的 25% 安保，让雨夜的出园能力跌到临界之下");
       else if (dec.res === "25") reasons.push("上浮的 25% 安保提供了宝贵冗余");
-      if (dec.flow === "open") reasons.push("不限流让 6.6 万人夜间抵达全部涌入");
+      if (dec.flow === "open") reasons.push("不限流让 6.3 万人夜间抵达全部涌入");
       else if (dec.flow === "tier") reasons.push(`分级限流＋接驳化解了大量场外压力（分流 ${fmt(result.diverted)} 人）`);
       else if (dec.flow === "core") reasons.push(`核心闸口限流分流 ${fmt(result.diverted)} 人，但闸外候接仍构成压力`);
       else reasons.push("单向循环动线让通行更顺畅");
@@ -869,10 +878,13 @@
 
     function buildStates() {
       const base = D.gates.baseline_avg_in_per_gate;
+      // 按门加总(40,623) ≠ 全站日均值口径(38,673，部分普通日缺门报表)，归一到 3.87 万
+      const baseSum = Object.values(base).reduce((s, v) => s + v, 0);
+      const k = D.meta.baseline_avg_in / baseSum;
       const synth = {
         date: "普通日均值", dateText: "普通日均值", group: "synth",
-        vals: Object.assign({}, base),
-        total: Object.values(base).reduce((s, v) => s + v, 0),
+        vals: Object.fromEntries(Object.entries(base).map(([n, v]) => [n, Math.round(v * k)])),
+        total: D.meta.baseline_avg_in,
       };
       const days = D.daily.map(r => {
         const vals = {};
@@ -1690,7 +1702,7 @@
   /* ================= 门级热力日历（进/出可切换） ================= */
   const heatMode = { v: "in" };   // 当前视角
   const HEAT_CAP = {
-    in: "进客流视角 · 颜色越亮 = 越接近该门自身的峰值（各门独立归一化，悬停查看当日绝对值与占比）。数据：91 个监测日报表。",
+    in: "进客流视角 · 颜色越亮 = 越接近该门自身的峰值（各门独立归一化，悬停查看当日绝对值与占比）。数据：90 个监测日报表。",
     out: "出客流视角 · 颜色越亮 = 越接近该门自身的出客流峰值（各门独立归一化）。对比进视角，可以看出哪些门承担了主要的离园疏送压力——量级小的门因基数低，色块同样会饱和。",
   };
   function buildGateHeat() {
@@ -1808,7 +1820,7 @@
         const els = cats.map((_, i) => {
           const y = c.convertToPixel({ yAxisIndex: 0 }, i);
           return { type: "text", right: 24, top: y - 13,
-            style: { text: "×" + (real[i] / pred[i]).toFixed(1), fill: "#ff6b6b",
+            style: { text: "×" + (real[i] / pred[i]).toFixed(2), fill: "#ff6b6b",
                      fontSize: 20, fontWeight: 700 } };
         });
         c.setOption({ graphic: els });
@@ -1842,7 +1854,7 @@
     const rows = r.gates.map(g => ({ name: g.name, in: g.in }))
       .sort((a, b) => b.in - a.in).slice(0, 10).reverse();   // 反转使第一名在顶部
     const badge = document.getElementById("raceDate");
-    if (badge) badge.textContent = "11." + String(parseInt(r.date.slice(8), 10)).padStart(2, "0");
+    if (badge) badge.textContent = r.date.slice(5).replace("-", ".");
     if (!race.chart) return;
     const axisMax = Math.ceil(rows[0].in * 1.18 / 500) * 500;   // 动态量程：每天条形都清晰
     race.chart.setOption({
